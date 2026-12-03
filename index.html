@@ -159,7 +159,10 @@
     .route input { cursor:grab; }
     .route input:active { cursor:grabbing; }
     .route-point-row { display:flex; gap:6px; align-items:center; }
-    .route-step-badge { display:none; width:27px; height:27px; flex:0 0 27px; place-items:center; border-radius:50%; background:#167c71; color:#fff; font-size:13px; font-weight:800; box-shadow:0 3px 8px rgba(15,118,110,.24); }
+    .route-step-badge { display:grid; width:27px; height:27px; flex:0 0 27px; place-items:center; border-radius:50%; background:#167c71; color:#fff; font-size:0; font-weight:800; box-shadow:0 3px 8px rgba(15,118,110,.24); }
+    #routePoints { counter-reset:route-point; }
+    .route-point-row { counter-increment:route-point; }
+    .route-step-badge::before { content:counter(route-point); font-size:13px; }
     .route.has-built-route .route-step-badge { display:grid; }
     .route-point-row input { flex:1; }
     .route .remove-route-point, .route .clear-route-point { flex:0 0 36px; width:36px; height:36px; margin-bottom:7px; padding:0; border:0; border-radius:9px; background:#f1f4f4; color:#6c7c84; font-size:22px; cursor:pointer; }
