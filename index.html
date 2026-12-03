@@ -957,10 +957,12 @@ const nameI = find(['name','название','локация','место','lin
           const current = currentInputs.map(input=>({value:input.value,lat:input.dataset.routeLat,lng:input.dataset.routeLng}));
           if (JSON.stringify(current) !== JSON.stringify(snapshot)) return;
           const order = result.routes[0]?.waypoint_order || [];
-          const count = points.length - 2;
+          const intermediateInputs = inputs.slice(1,-1);
+          const intermediateStops = snapshot.slice(1,-1);
+          const count = intermediateStops.length;
           if (result.routes[0]?.legs?.length !== points.length-1 || !Array.isArray(order) || order.length !== count || new Set(order).size !== count || order.some(index=>!Number.isInteger(index) || index < 0 || index >= count)) throw new Error(t('routeOptimizeOrderError'));
-          const reordered = [snapshot[0], ...order.map(index=>snapshot[index+1]), snapshot.at(-1)];
-          inputs.forEach((input,index)=>{
+          const reordered = order.map(index=>intermediateStops[index]);
+          intermediateInputs.forEach((input,index)=>{
             const point = reordered[index];
             input.value = point.value;
             delete input.dataset.routeLat;
