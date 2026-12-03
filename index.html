@@ -491,6 +491,33 @@ const nameI = find(['name','название','локация','место','lin
       document.querySelector('#buildRoute').addEventListener('click', buildRouteOnMap);
       document.querySelector('#clearBuiltRoute').addEventListener('click', () => { clearBuiltRoute(); document.querySelector('#routeResult').textContent = 'Маршрут очищен с карты.'; });
       document.querySelector('#reverseRoute').addEventListener('click', reverseRoute);
+      const deleteRouteButton = document.createElement('button');
+      deleteRouteButton.id = 'deleteEntireRoute';
+      deleteRouteButton.type = 'button';
+      deleteRouteButton.className = 'clear-built-route';
+      deleteRouteButton.title = deleteRouteButton.ariaLabel = 'Удалить весь маршрут';
+      deleteRouteButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>';
+      document.querySelector('#clearBuiltRoute').after(deleteRouteButton);
+      deleteRouteButton.addEventListener('click', () => {
+        if (!window.confirm('Точно удалить?')) return;
+        clearBuiltRoute();
+        routePlan = null;
+        document.querySelectorAll('.route-point-row').forEach((row,index) => {
+          if (index > 1) { row.remove(); return; }
+          const input = row.querySelector('[data-route-point]');
+          input.value = '';
+          delete input.dataset.routeLat;
+          delete input.dataset.routeLng;
+          input.placeholder = `${index+1}. ${t('routePoint')}`;
+        });
+        document.querySelectorAll('.route-suggestions').forEach(node=>node.remove());
+        routeSelection.clear();
+        highlightedRouteIndex = -1;
+        infoWindow.close();
+        document.querySelector('#routeResult').textContent = t('routeHint');
+        renderList(document.querySelector('#search').value);
+        saveUndoState();
+      });
     }
     function isStartingSoon(location, today = new Date()) {
       if (String(location.locationType || '').trim().toUpperCase() === 'WH' || /completed/i.test(`${location.status || ''} ${location.cxStatus || ''}`)) return false;
