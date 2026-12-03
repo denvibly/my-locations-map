@@ -1682,9 +1682,31 @@ const nameI = find(['name','название','локация','место','lin
     ['click', 'input', 'change', 'drop'].forEach(eventName => document.addEventListener(eventName, event => {
       if (!event.target.closest('#undoAction')) saveUndoState();
     }));
+    function enableCoordinateInspection() {
+      let coordinateWindow;
+      const inspect = event => {
+        if (!event.latLng) return;
+        const lat=event.latLng.lat(),lng=event.latLng.lng();
+        if (!Number.isFinite(lat)||!Number.isFinite(lng)) return;
+        event.domEvent?.preventDefault?.();
+        infoWindow.close();
+        coordinateWindow ||= new google.maps.InfoWindow({disableAutoPan:true,maxWidth:320});
+        const coordinates=lat.toFixed(7)+', '+lng.toFixed(7);
+        const latitude=language==='ru'?'Широта (Latitude)':'Latitude';
+        const longitude=language==='ru'?'Долгота (Longitude)':'Longitude';
+        coordinateWindow.setContent('<div style="line-height:1.6"><b>'+latitude+':</b> '+lat.toFixed(7)+'<br><b>'+longitude+':</b> '+lng.toFixed(7)+'<br><input aria-label="'+t('copyCoordinates')+'" readonly onclick="this.select()" style="width:100%;margin:6px 0;padding:6px;box-sizing:border-box" value="'+coordinates+'"><br><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(coordinates)+'">'+t('openMaps')+'</a></div>');
+        coordinateWindow.setPosition(event.latLng);
+        coordinateWindow.open({map,shouldFocus:false});
+      };
+      map.addListener?.('contextmenu',inspect);
+      markers.forEach(marker=>marker.addListener('contextmenu',inspect));
+      map.addListener?.('click',()=>coordinateWindow?.close());
+      infoWindow.addListener?.('domready',()=>coordinateWindow?.close());
+    }
     const originalInitMap = initMap;
     initMap = async function() {
       originalInitMap();
+      enableCoordinateInspection();
       undoBaseline = captureUndoState();
       renderSavedMapViews();
       if (!await initializeCloudViews()) return;
