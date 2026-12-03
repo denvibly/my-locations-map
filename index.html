@@ -166,7 +166,10 @@
     .route-point-row { counter-increment:route-point; }
     .route-step-badge::before { content:counter(route-point); font-size:13px; }
     .route.has-built-route .route-step-badge { display:grid; }
-    .route-point-row input { flex:1; }
+    .route-point-row input { flex:1; min-width:0; }
+    .route .route-link-next { flex:0 0 26px; width:26px; height:32px; margin-bottom:7px; padding:0; border:1px solid #cbd9d7; background:#f4f8f7; color:#60747a; }
+    .route .route-link-next[aria-pressed="true"] { background:#0f766e; border-color:#0f766e; color:#fff; }
+    .route-link-next svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
     .route .remove-route-point, .route .clear-route-point { flex:0 0 36px; width:36px; height:36px; margin-bottom:7px; padding:0; border:0; border-radius:9px; background:#f1f4f4; color:#6c7c84; font-size:22px; cursor:pointer; }
     .remove-route-point:hover { background:#fde8e7; color:#b42318; }
     .map-card-actions { display:flex; flex-wrap:wrap; gap:7px; align-items:center; margin-top:7px; }
@@ -293,13 +296,14 @@
     const locationCountText = count => language === 'en' ? `${count} location${count === 1 ? '' : 's'}` : `${count} ${count % 10 === 1 && count % 100 !== 11 ? 'локация' : count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 10 || count % 100 >= 20) ? 'локации' : 'локаций'}`;
     function fieldLabel(field) { return t(field.labelKey); }
     function updateFiltersLanguage() { document.querySelectorAll('[data-filter-button]').forEach(button => { if (!button.classList.contains('selected')) { const field = filterFields.find(item => item.key === button.dataset.filterButton); if (field) button.textContent = fieldLabel(field); } }); document.querySelectorAll('[data-filter-search]').forEach(input => { const field = filterFields.find(item => item.key === input.dataset.filterSearch); input.placeholder = `${t('filterSearch')} ${field ? fieldLabel(field) : ''}…`; }); const dateLabel = document.querySelector('.date-filter label'); if (dateLabel) dateLabel.textContent = t('startAfter'); }
-    function applyLanguage() { document.documentElement.lang = language; document.title = language === 'ru' ? 'Мои локации' : 'My Locations'; document.querySelectorAll('[data-i18n]').forEach(node => { if (!(node.id === 'routeResult' && node.classList.contains('has-time'))) node.textContent = t(node.dataset.i18n); }); document.querySelectorAll('[data-i18n-placeholder]').forEach(node => { node.placeholder = t(node.dataset.i18nPlaceholder); }); document.querySelectorAll('[data-i18n-tooltip]').forEach(node=>{node.title=t(node.dataset.i18nTooltip);node.setAttribute('aria-label',node.title);}); document.querySelectorAll('[data-route-point]').forEach((input, index) => { if (!input.value) input.placeholder = `${index + 1}. ${t('routePoint')}`; }); const addRoute = document.querySelector('#addRoutePoint'); if (addRoute) addRoute.textContent = t('addMore'); const toggle = document.querySelector('#languageToggle'); if (toggle) { toggle.textContent = language === 'ru' ? 'EN' : 'RU'; toggle.setAttribute('aria-label', language === 'ru' ? 'Switch to English' : 'Переключить на русский'); } updateFiltersLanguage(); }
+    function applyLanguage() { document.documentElement.lang = language; document.title = language === 'ru' ? 'Мои локации' : 'My Locations'; document.querySelectorAll('[data-i18n]').forEach(node => { if (!(node.id === 'routeResult' && node.classList.contains('has-time'))) node.textContent = t(node.dataset.i18n); }); document.querySelectorAll('[data-i18n-placeholder]').forEach(node => { node.placeholder = t(node.dataset.i18nPlaceholder); }); document.querySelectorAll('[data-i18n-tooltip]').forEach(node=>{node.title=t(node.dataset.i18nTooltip);node.setAttribute('aria-label',node.title);}); document.querySelectorAll('[data-route-point]').forEach((input, index) => { if (!input.value) input.placeholder = `${index + 1}. ${t('routePoint')}`; }); const addRoute = document.querySelector('#addRoutePoint'); if (addRoute) addRoute.textContent = t('addMore'); const toggle = document.querySelector('#languageToggle'); if (toggle) { toggle.textContent = language === 'ru' ? 'EN' : 'RU'; toggle.setAttribute('aria-label', language === 'ru' ? 'Switch to English' : 'Переключить на русский'); } updateFiltersLanguage(); renderRouteLinks(); }
 
     const fallbackLocations = [
       { name: 'Пример локации', lat: 55.751244, lng: 37.618423, note: 'Замените данные в Google Sheets' }
     ];
     let map, infoWindow, directionsService, directionsRenderer, locationLabels, markers = [], hotelMarkers = [], addedMarkers = [], addedLocations = [], externalSearchMarker, externalSearchResult, locations = [], routeSelection = new Set(), highlightedRouteIndex = -1;
     const temporaryLocationNames = new Map();
+    const routeLinks = new Set();
     function temporaryLocationKey(kind, location) {
       if (kind === 'local') return `local:${JSON.stringify(savedLocationReference(location))}`;
       const point = addedLocations.find(item=>Math.abs(item.lat-location.lat)<.000001 && Math.abs(item.lng-location.lng)<.000001) || location;
@@ -485,6 +489,7 @@ const nameI = find(['name','название','локация','место','lin
       document.querySelector('#hideActiveSitesToggle').addEventListener('change', () => renderList(document.querySelector('#search').value));
       document.querySelector('#notStartedLocationsToggle').addEventListener('change', event => { if (event.target.checked) { document.querySelector('#activeLocationsToggle').checked = false; document.querySelector('#showAllLocationsToggle').checked = false; } renderList(document.querySelector('#search').value); });
       document.querySelector('#showAllLocationsToggle').addEventListener('change', event => { if (event.target.checked) { document.querySelector('#activeLocationsToggle').checked = false; document.querySelector('#notStartedLocationsToggle').checked = false; } renderList(document.querySelector('#search').value); });
+      setupRouteLinks();
       const routePoints = document.querySelector('#routePoints');
       const highlightRouteInput = input => { const index = locations.findIndex(location => location.name === input.value.trim()); highlightedRouteIndex = index; routeSelection = new Set([...document.querySelectorAll('[data-route-point]')].map(routeInput => locations.findIndex(location => location.name === routeInput.value.trim())).filter(routeIndex => routeIndex >= 0)); renderList(document.querySelector('#search').value); };
       routePoints.addEventListener('input', event => { if (event.target.matches('[data-route-point]')) { delete event.target.dataset.routeLat; delete event.target.dataset.routeLng; clearBuiltRoute(); highlightRouteInput(event.target); } });
@@ -509,6 +514,7 @@ const nameI = find(['name','название','локация','место','lin
       document.querySelector('#clearBuiltRoute').after(deleteRouteButton);
       deleteRouteButton.addEventListener('click', () => {
         if (!window.confirm('Точно удалить?')) return;
+        routeLinks.clear();
         clearBuiltRoute();
         routePlan = null;
         document.querySelectorAll('.route-point-row').forEach((row,index) => {
@@ -610,6 +616,7 @@ const nameI = find(['name','название','локация','место','lin
       return sameMarket.length === 1 ? sameMarket : [];
     }
     function renderList(query = '') {
+      renderRouteLinks();
       const selected = Object.fromEntries(filterFields.map(field => [field.key, [...document.querySelectorAll(`[data-filter-value="${field.key}"]:checked`)].map(input => input.value)]));
       const showAll = document.querySelector('#showAllLocationsToggle')?.checked ?? true;
       const activeOnly = document.querySelector('#activeLocationsToggle')?.checked ?? false;
@@ -821,7 +828,7 @@ const nameI = find(['name','название','локация','место','lin
         routeNumberMarkers.push(new google.maps.Marker({map,position:point,label:{text:String(rows[index]?.number || index+1),color:'#ffffff',fontWeight:'700'},title:rows[index]?.input.value || String(index+1),zIndex:200000+index}));
       });
     }
-    function clearBuiltRoute() { routeNumberMarkers.forEach(marker=>marker.setMap(null)); routeNumberMarkers=[]; routeRequestVersion++; document.querySelector('.route')?.classList.remove('has-built-route'); const routeResult = document.querySelector('#routeResult'); if (routeResult?.classList.contains('has-time')) routeResult.textContent = t('routeHint'); routeResult?.classList.remove('has-time'); if (directionsRenderer && map) { directionsRenderer.setMap(null); directionsRenderer = new google.maps.DirectionsRenderer({ map, suppressMarkers:true }); } }
+    function clearBuiltRoute() { renderRouteLinks(); routeNumberMarkers.forEach(marker=>marker.setMap(null)); routeNumberMarkers=[]; routeRequestVersion++; document.querySelector('.route')?.classList.remove('has-built-route'); const routeResult = document.querySelector('#routeResult'); if (routeResult?.classList.contains('has-time')) routeResult.textContent = t('routeHint'); routeResult?.classList.remove('has-time'); if (directionsRenderer && map) { directionsRenderer.setMap(null); directionsRenderer = new google.maps.DirectionsRenderer({ map, suppressMarkers:true }); } }
     function routePointFromInput(input) { const local = locations.find(location => location.name === input.value.trim()); if (local) return { lat:local.lat, lng:local.lng }; const lat = Number(input.dataset.routeLat); const lng = Number(input.dataset.routeLng); return input.value.trim() && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null; }
     const markerColorChoices = [
       { color:'#ef4444', ru:'Красный', en:'Red' },
@@ -858,8 +865,88 @@ const nameI = find(['name','название','локация','место','lin
       focusLocation(index);
       saveUndoState();
     }
+    function renderRouteLinks() {
+      const inputs = [...document.querySelectorAll('[data-route-point]')];
+      [...routeLinks].forEach(index=>{if (!Number.isInteger(index) || index<0 || index>=inputs.length-1) routeLinks.delete(index);});
+      inputs.forEach((input,index)=>{
+        const row=input.closest('.route-point-row');
+        let button=row.querySelector('.route-link-next');
+        if (!button) {
+          button=document.createElement('button');button.type='button';button.className='route-link-next';
+          button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 13 4-4M8 15l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 3 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0"/></svg>';
+          row.lastElementChild.before(button);
+        }
+        const linked=routeLinks.has(index);
+        button.dataset.routeLink=String(index);
+        button.setAttribute('aria-pressed',String(linked));
+        button.title=button.ariaLabel=(language==='ru' ? linked?'Снять связь: ':'Далее обязательно: ' : linked?'Unlink: ':'Must visit next: ')+(index+1)+' → '+(index+2);
+        button.disabled=index===inputs.length-1;
+        button.style.visibility=button.disabled?'hidden':'visible';
+      });
+    }
+    function setupRouteLinks() {
+      const container=document.querySelector('#routePoints');
+      container.addEventListener('click',event=>{
+        const button=event.target.closest('.route-link-next');
+        if (button) {
+          const index=Number(button.dataset.routeLink);
+          const inputs=[...container.querySelectorAll('[data-route-point]')];
+          if (!routeLinks.has(index) && (!inputs[index]?.value.trim() || !inputs[index+1]?.value.trim())) { document.querySelector('#status').textContent=language==='ru'?'Сначала заполните обе соседние точки.':'Fill both adjacent stops first.';return; }
+          if (routeLinks.has(index)) routeLinks.delete(index);else routeLinks.add(index);
+          clearBuiltRoute();saveUndoState();return;
+        }
+        const remove=event.target.closest('.remove-route-point');
+        if (remove) {
+          const inputs=[...container.querySelectorAll('[data-route-point]')];
+          const removed=inputs.indexOf(remove.closest('.route-point-row').querySelector('input'));
+          const remaining=[...routeLinks].filter(index=>index!==removed&&index!==removed-1).map(index=>index>removed?index-1:index);
+          routeLinks.clear();remaining.forEach(index=>routeLinks.add(index));
+        }
+      },true);
+      container.addEventListener('input',event=>{
+        if (!event.target.matches('[data-route-point]')) return;
+        const index=[...container.querySelectorAll('[data-route-point]')].indexOf(event.target);
+        routeLinks.delete(index);routeLinks.delete(index-1);
+      },true);
+      container.addEventListener('drop',event=>{
+        if (!routeLinks.size) return;
+        event.preventDefault();event.stopImmediatePropagation();
+        document.querySelector('#status').textContent=language==='ru'?'Снимите связи перед ручной перестановкой точек.':'Unlink stops before manually rearranging them.';
+      },true);
+      renderRouteLinks();
+    }
+    async function calculateLinkedRoute(points,links,version) {
+      const blocks=[];
+      points.forEach((point,index)=>{if (!index || !links.includes(index-1)) blocks.push([]);blocks.at(-1).push(index);});
+      const fixedRequest=ordered=>({origin:ordered[0],destination:ordered.at(-1),waypoints:ordered.slice(1,-1).map(location=>({location,stopover:true})),travelMode:google.maps.TravelMode.DRIVING,optimizeWaypoints:false});
+      const duration=result=>{
+        const legs=result.routes?.[0]?.legs;
+        if (!Array.isArray(legs) || legs.length!==points.length-1 || legs.some(leg=>!Number.isFinite(leg.duration?.value)||leg.duration.value<0)) throw new Error(t('routeOptimizeOrderError'));
+        return legs.reduce((total,leg)=>total+leg.duration.value,0);
+      };
+      let best=await directionsService.route(fixedRequest(points));
+      let bestTime=duration(best);
+      let bestOrder=points.map((point,index)=>index);
+      if (version!==routeRequestVersion) return null;
+      if (blocks.length>3) {
+        const first=blocks[0],last=blocks.at(-1),middle=blocks.slice(1,-1);
+        const seed=await directionsService.route({origin:points[first.at(-1)],destination:points[last[0]],waypoints:middle.map(block=>({location:points[block[0]],stopover:true})),travelMode:google.maps.TravelMode.DRIVING,optimizeWaypoints:true});
+        if (version!==routeRequestVersion) return null;
+        const order=seed.routes?.[0]?.waypoint_order;
+        if (!Array.isArray(order)||order.length!==middle.length||new Set(order).size!==middle.length||order.some(index=>!Number.isInteger(index)||index<0||index>=middle.length)) throw new Error(t('routeOptimizeOrderError'));
+        const candidateOrder=[...first,...order.flatMap(index=>middle[index]),...last];
+        if (candidateOrder.some((index,position)=>index!==position)) {
+          const candidate=await directionsService.route(fixedRequest(candidateOrder.map(index=>points[index])));
+          if (version!==routeRequestVersion) return null;
+          const candidateTime=duration(candidate);
+          if (candidateTime<bestTime) { best=candidate;bestTime=candidateTime;bestOrder=candidateOrder; }
+        }
+      }
+      return {...best,routes:[{...best.routes[0],waypoint_order:bestOrder.slice(1,-1).map(index=>index-1)},...best.routes.slice(1)]};
+    }
     function selectedRoutePoints() { return [...document.querySelectorAll('[data-route-point]')].map(routePointFromInput).filter(Boolean); }
     function reverseRoute() {
+      if (routeLinks.size) { document.querySelector('#status').textContent=language==='ru'?'Снимите связи перед разворотом маршрута.':'Unlink stops before reversing the route.';return; }
       const inputs = [...document.querySelectorAll('[data-route-point]')].filter(input => input.value.trim());
       if (inputs.length < 2) return;
       const points = inputs.map(input => ({ value:input.value, lat:input.dataset.routeLat, lng:input.dataset.routeLng })).reverse();
@@ -882,6 +969,7 @@ const nameI = find(['name','название','локация','место','lin
       saveUndoState();
     }
     function buildWarehouseRoute(siteIndex, warehouseIndex) {
+      routeLinks.clear();
       const site = locations[siteIndex], warehouse = locations[warehouseIndex];
       if (!site || !warehouse || !warehousesForSite(site).includes(warehouse)) return;
       clearBuiltRoute();
@@ -912,6 +1000,7 @@ const nameI = find(['name','название','локация','место','lin
       infoWindow.open(map, markers[index]);
     }
     async function routeToIntekOffice(index) {
+      routeLinks.clear();
       const location = locations[index];
       if (!location) return;
       try {
@@ -981,6 +1070,7 @@ const nameI = find(['name','название','локация','место','lin
       const routeResult = document.querySelector('#routeResult');
       const inputs = [...document.querySelectorAll('[data-route-point]')];
       const snapshot = inputs.map(input=>({value:input.value,lat:input.dataset.routeLat,lng:input.dataset.routeLng}));
+      const linkedSnapshot = [...routeLinks].sort((first,second)=>first-second);
       const points = selectedRoutePoints();
       if (optimize && inputs.some(input=>!input.value.trim() || !routePointFromInput(input))) { routeResult.textContent=t('routeOptimizeInvalid'); return; }
       if (optimize && points.length > 27) { routeResult.textContent=t('routeOptimizeLimit'); return; }
@@ -989,11 +1079,12 @@ const nameI = find(['name','название','локация','место','lin
       routeResult.classList.remove('has-time');
       routeResult.textContent = t(optimize ? 'routeOptimizing' : 'routeCalculating');
       directionsRenderer.setOptions({ preserveViewport });
-      return directionsService.route({
+      const calculation = optimize && linkedSnapshot.length ? calculateLinkedRoute(points,linkedSnapshot,requestVersion) : directionsService.route({
         origin:points[0], destination:points.at(-1),
         waypoints:points.slice(1, -1).map(point => ({ location:point, stopover:true })),
         travelMode:google.maps.TravelMode.DRIVING, optimizeWaypoints:optimize
-      }).then(result => {
+      });
+      return calculation.then(result => {
         if (requestVersion !== routeRequestVersion) return;
         if (optimize) {
           const currentInputs = [...document.querySelectorAll('[data-route-point]')];
@@ -1004,6 +1095,12 @@ const nameI = find(['name','название','локация','место','lin
           const intermediateStops = snapshot.slice(1,-1);
           const count = intermediateStops.length;
           if (result.routes[0]?.legs?.length !== points.length-1 || !Array.isArray(order) || order.length !== count || new Set(order).size !== count || order.some(index=>!Number.isInteger(index) || index < 0 || index >= count)) throw new Error(t('routeOptimizeOrderError'));
+          const indices = [0,...order.map(index=>index+1),snapshot.length-1];
+          const remappedLinks = linkedSnapshot.map(index=>{
+            const position=indices.indexOf(index);
+            if (indices[position+1]!==index+1) throw new Error(t('routeOptimizeOrderError'));
+            return position;
+          });
           const reordered = order.map(index=>intermediateStops[index]);
           intermediateInputs.forEach((input,index)=>{
             const point = reordered[index];
@@ -1013,6 +1110,7 @@ const nameI = find(['name','название','локация','место','lin
             if (point.lat !== undefined) input.dataset.routeLat = point.lat;
             if (point.lng !== undefined) input.dataset.routeLng = point.lng;
           });
+          routeLinks.clear();remappedLinks.forEach(index=>routeLinks.add(index));
           routeSelection = new Set(inputs.map(input=>locations.findIndex(location=>location.name===input.value.trim())).filter(index=>index>=0));
           highlightedRouteIndex = -1;
           document.querySelectorAll('.route-suggestions').forEach(node=>node.remove());
@@ -1133,6 +1231,7 @@ const nameI = find(['name','название','локация','место','lin
       if (!Object.values(state.toggles).every(value => typeof value === 'boolean') || !Object.values(state.filters).every(values => Array.isArray(values) && values.every(value => typeof value === 'string'))) return false;
       if (!Array.isArray(state.overrides) || !state.overrides.every(override => override && typeof override.reference?.name === 'string')) return false;
       if (!Array.isArray(state.points) || !state.points.every(point => point && typeof point.value === 'string' && (!point.reference || typeof point.reference.name === 'string'))) return false;
+      if (state.routeLinks !== undefined && (!Array.isArray(state.routeLinks) || !state.routeLinks.every(index=>Number.isInteger(index)&&index>=0&&index<state.points.length-1))) return false;
       if (!Array.isArray(state.added) || !state.added.every(point => savedMapPoint(point))) return false;
       if (state.preview && !savedMapPoint(state.preview)) return false;
       if (state.routePlan != null && !normalizeRoutePlan(state.routePlan)) return false;
@@ -1316,6 +1415,7 @@ const nameI = find(['name','название','локация','место','lin
           return { value:input.value, reference:location ? savedLocationReference(location) : null, lat:input.dataset.routeLat, lng:input.dataset.routeLng };
         }),
         built:document.querySelector('.route').classList.contains('has-built-route'),
+        routeLinks:[...routeLinks].sort((first,second)=>first-second),
         routePlan:normalizeRoutePlan(routePlan),
         viewport:currentMapViewport()
       };
@@ -1388,6 +1488,7 @@ const nameI = find(['name','название','локация','место','lin
           missingRoutePoints++;
           return { value:'' };
         }),
+        routeLinks:Array.isArray(saved.routeLinks)?saved.routeLinks:[],
         added:saved.added.map(savedMapPoint).filter(Boolean),
         routePlan:normalizeRoutePlan(saved.routePlan),
         built:false,
@@ -1466,6 +1567,7 @@ const nameI = find(['name','название','локация','место','lin
         preview:savedMapPoint(externalSearchResult),
         temporaryNames:[...temporaryLocationNames.entries()],
         built:document.querySelector('.route').classList.contains('has-built-route'),
+        routeLinks:[...routeLinks].sort((first,second)=>first-second),
         routePlan:normalizeRoutePlan(routePlan),
         result:result.innerHTML,
         directions:directionsRenderer?.getDirections()
@@ -1542,6 +1644,8 @@ const nameI = find(['name','название','локация','место','lin
           if (point.lng !== undefined) input.dataset.routeLng = point.lng;
           document.querySelector('#routePoints').insertBefore(row, document.querySelector('#addRoutePoint'));
         });
+        routeLinks.clear();
+        if (Array.isArray(state.routeLinks)) state.routeLinks.forEach(index=>{if(Number.isInteger(index)&&index>=0&&index<state.points.length-1)routeLinks.add(index);});
         routeSelection = new Set(state.points.map(point => locations.findIndex(location => location.name === point.value.trim())).filter(index => index >= 0));
         highlightedRouteIndex = -1;
         locationLabels.setEnabled(document.querySelector('#showLabelsToggle').checked);
