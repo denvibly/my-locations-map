@@ -125,7 +125,7 @@
     .route { margin-top:18px; padding-top:16px; border-top:1px solid var(--line); }
     .route-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; }
     .route-heading-actions { display:flex; gap:7px; }
-    #reverseRoute svg, #optimizeRoute svg { width:20px; height:20px; vertical-align:middle; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    #reverseRoute svg, #optimizeRoute svg, #copyRoute svg { width:20px; height:20px; vertical-align:middle; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
     .route h3 { margin:0; font-size:14px; }
     .clear-built-route { width:30px !important; height:30px; padding:0 !important; border:1px solid #cbd9d7 !important; border-radius:8px !important; background:#f4f8f7 !important; color:#60747a !important; font-size:17px !important; line-height:1 !important; }
     .clear-built-route:hover { background:#fde8e7 !important; border-color:#efb2ad !important; color:#b42318 !important; }
@@ -239,7 +239,7 @@
       </div>
       <div id="marketLegend" class="market-legend"></div>
       <div class="route">
-        <div class="route-heading"><h3 data-i18n="route">Маршрут</h3><div class="route-heading-actions"><button id="optimizeRoute" class="clear-built-route" type="button" data-i18n-tooltip="optimizeRoute" title="Оптимизировать маршрут" aria-label="Оптимизировать маршрут" aria-describedby="routeOptimizeHint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M5 16v-5a5 5 0 0 1 3-4m4 1 6 8M18 2l1.2 2.8L22 6l-2.8 1.2L18 10l-1.2-2.8L14 6l2.8-1.2Z"/></svg></button><button id="reverseRoute" class="clear-built-route" type="button" title="Развернуть маршрут" aria-label="Развернуть маршрут"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19V4m-4 4 4-4 4 4M17 5v15m-4-4 4 4 4-4"/></svg></button><button id="clearBuiltRoute" class="clear-built-route" type="button" title="Очистить построенный маршрут" aria-label="Очистить построенный маршрут">⌫</button></div></div>
+        <div class="route-heading"><h3 data-i18n="route">Маршрут</h3><div class="route-heading-actions"><button id="copyRoute" class="clear-built-route" type="button" data-i18n-tooltip="copyRoute" title="Скопировать маршрут" aria-label="Скопировать маршрут"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></svg></button><button id="optimizeRoute" class="clear-built-route" type="button" data-i18n-tooltip="optimizeRoute" title="Оптимизировать маршрут" aria-label="Оптимизировать маршрут" aria-describedby="routeOptimizeHint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M5 16v-5a5 5 0 0 1 3-4m4 1 6 8M18 2l1.2 2.8L22 6l-2.8 1.2L18 10l-1.2-2.8L14 6l2.8-1.2Z"/></svg></button><button id="reverseRoute" class="clear-built-route" type="button" title="Развернуть маршрут" aria-label="Развернуть маршрут"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19V4m-4 4 4-4 4 4M17 5v15m-4-4 4 4 4-4"/></svg></button><button id="clearBuiltRoute" class="clear-built-route" type="button" title="Очистить построенный маршрут" aria-label="Очистить построенный маршрут">⌫</button></div></div>
         <div id="routePoints"></div>
         <div class="route-actions"><button id="openRoute" class="secondary">Google maps</button><button id="buildRoute" data-i18n="buildRoute">Построить маршрут</button></div>
         <span id="routeOptimizeHint" data-i18n="routeOptimizeHint" hidden>Старт и финиш фиксированы. Google оптимизирует порядок промежуточных остановок по времени в пути.</span>
@@ -283,6 +283,8 @@
     Object.assign(translations.en,{temporaryNameButton:'Give a temporary name',temporaryNamePrompt:'Temporary name, up to 80 characters (until reload). Leave blank to remove:',temporaryNameNote:'Temporary name · until reload',temporaryNameSet:'Temporary name set.',temporaryNameRemoved:'Temporary name removed.'});
     Object.assign(translations.ru,{customFilter2:'Custom Filter 2'});
     Object.assign(translations.en,{customFilter2:'Custom Filter 2'});
+    Object.assign(translations.ru,{copyRoute:'Скопировать маршрут',copyRouteDone:'Маршрут скопирован в буфер обмена.',copyRouteEmpty:'Добавьте точки маршрута для копирования.',copyRouteInvalid:'Не найдены координаты точки',copyRouteFailed:'Не удалось скопировать маршрут. Разрешите доступ к буферу обмена и повторите.',copyCoordinates:'Координаты',copyAddressMissing:'не указан'});
+    Object.assign(translations.en,{copyRoute:'Copy route',copyRouteDone:'Route copied to clipboard.',copyRouteEmpty:'Add route points to copy.',copyRouteInvalid:'Coordinates not found for stop',copyRouteFailed:'Could not copy the route. Allow clipboard access and try again.',copyCoordinates:'Coordinates',copyAddressMissing:'not available'});
     Object.assign(translations.ru,{optimizeRoute:'Оптимизировать маршрут',routeOptimizeHint:'Старт и финиш фиксированы. Google оптимизирует порядок промежуточных остановок по времени в пути.',routeOptimizing:'Оптимизирую маршрут…',routeOptimized:'Маршрут оптимизирован. Старт и финиш сохранены.',routeOptimizeInvalid:'Заполните все точки маршрута или удалите пустые строки. Для неизвестного места выберите результат поиска или укажите координаты.',routeOptimizeLimit:'Можно оптимизировать до 27 точек: старт, 25 промежуточных остановок и финиш.',routeOptimizeOrderError:'Google не вернул корректный порядок остановок. Исходный порядок сохранён.'});
     Object.assign(translations.en,{optimizeRoute:'Optimize route',routeOptimizeHint:'Start and finish stay fixed. Google optimizes intermediate stops primarily for driving time.',routeOptimizing:'Optimizing route…',routeOptimized:'Route optimized. Start and finish kept in place.',routeOptimizeInvalid:'Fill every route point or remove empty rows. For an unknown place, select a search result or enter coordinates.',routeOptimizeLimit:'You can optimize up to 27 points: start, 25 intermediate stops and finish.',routeOptimizeOrderError:'Google did not return a valid stop order. Your original order was kept.'});
     let language = 'ru';
@@ -493,6 +495,7 @@ const nameI = find(['name','название','локация','место','lin
       routePoints.addEventListener('dragover', event => { if (event.target.matches('[data-route-point]')) event.preventDefault(); });
       routePoints.addEventListener('drop', event => { const target = event.target.closest('[data-route-point]'); if (!target) return; event.preventDefault(); const source = [...routePoints.querySelectorAll('[data-route-point]')].find(input => input.dataset.routePoint === event.dataTransfer.getData('text/plain')); if (!source || source === target) return; const sourceData = { value:source.value, lat:source.dataset.routeLat, lng:source.dataset.routeLng }; const targetData = { value:target.value, lat:target.dataset.routeLat, lng:target.dataset.routeLng }; const applyData = (input, data) => { input.value = data.value; if (data.lat && data.lng) { input.dataset.routeLat = data.lat; input.dataset.routeLng = data.lng; } else { delete input.dataset.routeLat; delete input.dataset.routeLng; } }; applyData(source, targetData); applyData(target, sourceData); clearBuiltRoute(); });
       document.querySelector('#openRoute').addEventListener('click', openRouteInGoogleMaps);
+      document.querySelector('#copyRoute').addEventListener('click', copyRouteToClipboard);
       document.querySelector('#buildRoute').addEventListener('click', buildRouteOnMap);
       document.querySelector('#optimizeRoute').addEventListener('click', () => buildRouteOnMap({optimize:true}));
       document.querySelector('#clearBuiltRoute').addEventListener('click', () => { clearBuiltRoute(); document.querySelector('#routeResult').textContent = 'Маршрут очищен с карты.'; });
@@ -930,6 +933,46 @@ const nameI = find(['name','название','локация','место','lin
         document.querySelector('.route').scrollIntoView({ behavior:'smooth', block:'nearest' });
         buildRouteOnMap();
       } catch (error) { document.querySelector('#routeResult').textContent = `${language === 'ru' ? 'Ошибка маршрута' : 'Route error'}: ${error.message}`; }
+    }
+    function routeClipboardText() {
+      const rows = [...document.querySelectorAll('[data-route-point]')];
+      const filled = rows.map((input,index)=>({input,number:index+1})).filter(row=>row.input.value.trim());
+      if (!filled.length) throw new Error(t('copyRouteEmpty'));
+      const legs = document.querySelector('.route').classList.contains('has-built-route') ? directionsRenderer?.getDirections()?.routes?.[0]?.legs || [] : [];
+      const clean = value => String(value || '').replace(/\s+/g,' ').trim();
+      return filled.map(({input,number},index)=>{
+        const point = routePointFromInput(input);
+        if (!point) throw new Error(t('copyRouteInvalid')+' '+number);
+        const local = locations.find(location=>location.name===input.value.trim());
+        const external = [...addedLocations,externalSearchResult].find(location=>location && Math.abs(location.lat-point.lat)<.000001 && Math.abs(location.lng-point.lng)<.000001 && [location.name,location.routeLabel].includes(input.value.trim()));
+        const address = clean(local?.address || external?.address || (index<legs.length ? legs[index]?.start_address : legs.at(-1)?.end_address));
+        const name = local ? locationDisplayName('local',local) : external ? locationDisplayName('added',external) : input.value.trim();
+        const link = 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(point.lat+','+point.lng);
+        return number+'. '+clean(name)+'\n'+t('copyCoordinates')+': '+point.lat+', '+point.lng+'\nGoogle Maps: '+link+'\n'+t('address')+': '+(address || t('copyAddressMissing'));
+      }).join('\n\n');
+    }
+    async function copyRouteToClipboard() {
+      const status = document.querySelector('#status');
+      let text;
+      try { text=routeClipboardText(); } catch(error) { status.textContent=error.message; return; }
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const active = document.activeElement;
+        const field = document.createElement('textarea');
+        field.value=text;
+        field.setAttribute('readonly','');
+        field.style.cssText='position:fixed;left:-9999px;top:0';
+        document.body.appendChild(field);
+        field.select();
+        let copied=false;
+        try { copied=document.execCommand('copy'); } catch {}
+        field.remove();
+        active?.focus({preventScroll:true});
+        if (!copied) { status.textContent=t('copyRouteFailed'); return; }
+      }
+      status.textContent=t('copyRouteDone');
     }
     function openRouteInGoogleMaps() { const points = selectedRoutePoints(); if (points.length < 2) { document.querySelector('#routeResult').textContent = 'Выберите минимум 2 точки.'; return; } window.open(`https://www.google.com/maps/dir/${points.map(point => `${point.lat},${point.lng}`).join('/')}`, '_blank'); }
     function buildRouteOnMap({ preserveViewport = false, optimize = false } = {}) {
