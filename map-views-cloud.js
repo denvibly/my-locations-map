@@ -1,13 +1,19 @@
 window.mapViewsCloud = (() => {
   const onlineUrl = 'https://my-locations-map-sync.denvibly.chatgpt.site';
-  const embedded = new URLSearchParams(location.search).get('cloud') === '1' && window.parent !== window;
+  const params = new URLSearchParams(location.search);
+  const personal = params.get('mode') === 'personal';
+  const embedded = params.get('cloud') === '1' && window.parent !== window;
   const standalone = location.origin === 'https://denvibly.github.io' && window.parent === window;
   const required = standalone || embedded || document.querySelector('meta[name="map-cloud-enabled"]')?.content === 'true';
   const storageKey = 'locations-map-saved-views-v1';
-  const protocol = 'locations-map-cloud-v1';
+  const mode = personal ? 'personal' : 'work';
+  const protocol = personal ? 'locations-map-personal-v1' : 'locations-map-cloud-v1';
+  const bridgePath = personal ? '/bridge?mode=personal' : '/bridge';
+  const connectionKey = storageKey + (personal ? '-personal-channel' : '-channel');
+  let personalAccountId = '';
   const pending = new Map();
   let bridgeChannel = '';
-  try {bridgeChannel=sessionStorage.getItem(storageKey+'-channel') || '';} catch {}
+  try {bridgeChannel=sessionStorage.getItem(connectionKey) || '';} catch {}
   let user = null, endpoint = embedded ? window.parent : null, bridgeFrame = null, accountWindow = null, bridgeReady = false;
   let started = false, migrationChecked = false, legacyLibrary = null, legacyRaw = null;
   function sendPending() {
@@ -41,7 +47,7 @@ window.mapViewsCloud = (() => {
       endpoint = event.source;
       bridgeReady = true;
       sendPending();
-      if (changed && standalone && event.source===accountWindow && bridgeFrame) bridgeFrame.src=onlineUrl+'/bridge';
+      if (changed && standalone && event.source===accountWindow && bridgeFrame) bridgeFrame.src=onlineUrl+bridgePath;
       if (changed) window.dispatchEvent(new Event('map-cloud-connected'));
       return;
     }
@@ -55,6 +61,10 @@ window.mapViewsCloud = (() => {
     } else operation.resolve(event.data.result);
   });
   async function request(body) {
+    if (personal && body) {
+      if (!user || !personalAccountId) throw new Error('Sign in to personal views first');
+      body = { ...body, accountId:personalAccountId };
+    }
     if (standalone || embedded) return new Promise((resolve,reject) => {
       const id = crypto.randomUUID();
       const timeout = setTimeout(() => {pending.delete(id);reject(new Error('Cloud connection timed out'));},25000);
@@ -63,18 +73,19 @@ window.mapViewsCloud = (() => {
       if (bridgeReady) sendPending();
       else (embedded ? window.parent : bridgeFrame?.contentWindow)?.postMessage({protocol,type:'bridge-hello'},onlineUrl);
     });
-    const response = await fetch('/api/map-views', {
+    const response = await fetch('/api/map-views'+(personal ? '?mode=personal' : ''), {
       method:body ? 'POST' : 'GET',
       credentials:'same-origin',
       cache:'no-store',
       ...(body ? {headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {}),
       signal:AbortSignal.timeout(20000)
     });
+    if (personal && response.status === 401) disconnect();
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw Object.assign(new Error('Cloud request failed'),{status:response.status});
     return response.json();
   }
   async function migrateLegacy(saved) {
-    if (migrationChecked || !standalone) return saved;
+    if (personal || migrationChecked || !standalone) return saved;
     if (!legacyLibrary?.views?.length) {migrationChecked=true;return saved;}
     let activeId = '';
     for (const view of legacyLibrary.views) {
@@ -97,6 +108,15 @@ window.mapViewsCloud = (() => {
   async function load() {
     const response = await request();
     if (response.version !== 1 || !Array.isArray(response.views)) throw new Error('Invalid cloud data');
+    if (personal) {
+      if (response.mode !== mode || !response.user || typeof response.accountId !== 'string' || !response.accountId) throw new Error('Personal storage unavailable');
+      if (personalAccountId && personalAccountId !== response.accountId) {
+        disconnect();
+        location.reload();
+        throw new Error('Personal account changed');
+      }
+      personalAccountId = response.accountId;
+    }
     const saved = await migrateLegacy(response);
     user = saved.user;
     return {version:1,activeId:saved.views.some(view=>view.id===saved.activeId)?saved.activeId:'',views:saved.views};
@@ -118,9 +138,9 @@ window.mapViewsCloud = (() => {
     if (!standalone) return false;
     if (signOut) disconnect();
     bridgeChannel=crypto.randomUUID();
-    try {sessionStorage.setItem(storageKey+'-channel',bridgeChannel);} catch {}
-    const path='/bridge?channel='+encodeURIComponent(bridgeChannel);
-    accountWindow = window.open(onlineUrl+(signOut ? '/signout-with-chatgpt?return_to='+encodeURIComponent(path) : path),'locations-map-account','popup,width=540,height=620');
+    try {sessionStorage.setItem(connectionKey,bridgeChannel);} catch {}
+    const path=bridgePath+(personal ? '&' : '?')+'channel='+encodeURIComponent(bridgeChannel);
+    accountWindow = window.open(onlineUrl+(signOut ? '/signout-with-chatgpt?return_to='+encodeURIComponent(path) : path),personal ? 'locations-map-personal-account' : 'locations-map-account','popup,width=540,height=620');
     return !!accountWindow;
   }
   function transferLegacy() {
@@ -145,8 +165,8 @@ window.mapViewsCloud = (() => {
   function start() {
     if (!standalone || started) return false;
     started = true;
-    if (new URLSearchParams(location.search).get('transfer') === '1') return transferLegacy();
-    try {
+    if (!personal && params.get('transfer') === '1') return transferLegacy();
+    if (!personal) try {
       const raw = localStorage.getItem(storageKey);
       const saved = JSON.parse(raw);
       if (saved?.version===1 && Array.isArray(saved.views) && raw!==localStorage.getItem(storageKey+'-connected')) {
@@ -155,7 +175,7 @@ window.mapViewsCloud = (() => {
       }
     } catch {}
     bridgeFrame = document.createElement('iframe');
-    bridgeFrame.src = onlineUrl+'/bridge';
+    bridgeFrame.src = onlineUrl+bridgePath;
     bridgeFrame.title = 'Подключение сохранённых видов';
     bridgeFrame.hidden = true;
     bridgeFrame.referrerPolicy = 'origin';
@@ -166,9 +186,9 @@ window.mapViewsCloud = (() => {
     if (accountWindow?.closed) {
       const wasEndpoint = endpoint === accountWindow;
       accountWindow = null;
-      if (wasEndpoint) {disconnect();if(bridgeFrame)bridgeFrame.src=onlineUrl+'/bridge';}
+      if (wasEndpoint) {disconnect();if(bridgeFrame)bridgeFrame.src=onlineUrl+bridgePath;}
     }
     if (!bridgeReady && pending.size) (embedded ? window.parent : bridgeFrame?.contentWindow)?.postMessage({protocol,type:'bridge-hello'},onlineUrl);
   },1000);
-  return {required,standalone,onlineUrl,load,save,start,connect,get user(){return user}};
+  return {mode,required,standalone,onlineUrl,load,save,start,connect,get user(){return user}};
 })();
