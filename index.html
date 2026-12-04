@@ -48,6 +48,11 @@
     .saved-view-message:empty { display:none; }
     .saved-view-account { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:10px; color:var(--muted); font-size:10px; overflow-wrap:anywhere; }
     .saved-view-account a { color:var(--accent); font-weight:700; }
+    .map-mode-link { color:inherit; font-weight:inherit; text-decoration:none; }
+    .map-mode-link:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:2px; }
+    .personal-map-banner:not([hidden]) { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:6px 12px; margin-bottom:12px; color:var(--accent); }
+    .personal-map-banner a { color:var(--muted); font-size:13px; }
+    .personal-map .location-toggles > :not(:first-child), .personal-map #marketLegend, .personal-map .filters-section, .personal-map .results-section, .personal-map [data-i18n="dataRefreshNote"], .personal-map .legend, .personal-map #count, .personal-map #refreshLocations { display:none; }
     .saved-view-transfer { display:flex; gap:6px; margin-top:8px; }
     .saved-view-transfer button { flex:1; font-weight:500; }
     .search-suggestions { display:none; position:relative; z-index:30; margin:-6px 0 8px; padding:5px; border:1px solid #b8d8d0; border-radius:10px; background:#fff; box-shadow:0 8px 20px #153b3822; }
@@ -219,6 +224,7 @@
 <body>
   <main class="app">
     <aside>
+      <div id="personalMapBanner" class="personal-map-banner" hidden><strong data-i18n="personalMapTitle">Личные поездки</strong><a id="workMapLink" class="map-mode-link" data-i18n="backToWorkMap" href="?" target="_top">К рабочей карте</a></div>
       <div class="search-row"><input id="search" class="search" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Поиск сайта, адреса или координат…" /><button id="focusSearchLocation" class="search-focus" type="button" title="Показать на карте" aria-label="Показать найденную локацию на карте">⌕</button></div>
       <div id="searchSuggestions" class="search-suggestions"></div>
       <div class="search-actions"><button id="addToMap" class="find-hotel search-add" type="button" title="Добавить на карту" aria-label="Добавить на карту"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 20s-7-6-7-11a7 7 0 0 1 14 0c0 2-1 4-2 5"/><circle cx="13" cy="9" r="2"/><path d="M18 17v6m-3-3h6"/></svg></button><button id="addSearchToRoute" class="find-hotel search-add" type="button" title="Добавить в маршрут" aria-label="Добавить в маршрут"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M7 5h5a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h3m7-4v8m-4-4h8"/></svg></button><button id="refreshLocations" class="refresh-locations" type="button" title="Обновить локации" aria-label="Обновить локации">↻</button><button id="languageToggle" class="language-toggle" type="button" aria-label="Switch language">EN</button></div>
@@ -230,6 +236,7 @@
         <div class="saved-view-actions"><button id="openSavedView" type="button" data-i18n="openView" disabled>Открыть</button><button id="updateSavedView" type="button" data-i18n="updateView" disabled>Обновить</button><button id="deleteSavedView" class="saved-view-delete" type="button" data-i18n="deleteView" disabled>Удалить</button></div>
         <div class="saved-view-transfer"><button id="exportMapViews" type="button" data-i18n="exportViews">Скачать виды</button><button id="importMapViews" type="button" data-i18n="importViews">Перенести из файла</button><input id="importMapViewsFile" type="file" accept=".json,application/json" hidden></div>
         <p data-i18n="savedViewsHint">По умолчанию открывается обычная карта. Выберите сохранённый вид вручную. Чтобы сохранить правки, нажмите «Обновить».</p>
+        <p id="personalMapEntry"><a id="personalMapLink" class="map-mode-link" href="?mode=personal" target="_blank" rel="noopener">Войдите в аккаунт для общих сохранений. Карта остаётся на этом адресе.</a></p>
         <p id="savedViewMessage" class="saved-view-message" role="status" aria-live="polite"></p>
       </details>
       <div class="location-toggles">
@@ -263,8 +270,10 @@
     <div class="legend"><b data-i18n="projects">Проекты:</b><span><i class="legend-icon legend-red"></i><b data-i18n="completed">Завершено</b></span><span><i class="legend-icon legend-yellow"></i><b>Issue</b></span><span><i class="legend-icon legend-purple"></i><b data-i18n="pending">На паузе</b></span><span><i class="legend-icon legend-black"></i><b data-i18n="notStarted">Не начато</b></span><span><i class="legend-icon legend-lime"></i><b data-i18n="active">Активно</b></span><span><i class="legend-icon legend-blue"></i><b>WH</b></span><span><i class="legend-icon legend-added"></i><b data-i18n="added">Добавлено</b></span></div>
   </main>
 
-  <script src="map-views-cloud.js?v=4"></script>
+  <script src="map-views-cloud.js?v=5"></script>
   <script>
+    const personalMap = new URLSearchParams(location.search).get('mode') === 'personal';
+    document.documentElement.classList.toggle('personal-map',personalMap);
     // Замените два значения ниже на свои данные.
     const CONFIG = {
       googleMapsApiKey: 'AIzaSyCg5M_iG5gLdOgNH9baLh707ihpYPpjTOQ',
@@ -459,6 +468,7 @@ const nameI = find(['name','название','локация','место','lin
     }
 
     async function loadLocations() {
+      if (personalMap) return [];
       if (CONFIG.sheetCsvUrl.includes('PASTE_SHEET_ID')) return fallbackLocations;
       const response = await fetch(CONFIG.sheetCsvUrl, { cache:'no-store' }); if (!response.ok) throw new Error('Не удалось загрузить таблицу');
       return fromRows(parseCsv(await response.text()));
@@ -1148,7 +1158,7 @@ const nameI = find(['name','название','локация','место','lin
     function addAddedLocationToRoute(index) { addRoutePoint(addedLocations[index]); }
     async function findHotelsNearLocation(location) { hotelMarkers.forEach(marker => marker.setMap(null)); hotelMarkers = []; document.querySelector('#status').textContent = 'Поиск отелей рядом…'; try { const { Place } = await google.maps.importLibrary('places'); const { places } = await Place.searchNearby({ fields:['displayName','location','formattedAddress','googleMapsURI','rating'], includedPrimaryTypes:['hotel'], maxResultCount:20, rankPreference:'DISTANCE', locationRestriction:{ center:{ lat:location.lat, lng:location.lng }, radius:10000 } }); places.forEach(place => { const marker = new google.maps.Marker({ map, position:place.location, title:place.displayName, icon:{ path:google.maps.SymbolPath.CIRCLE, scale:8, fillColor:'#7c3aed', fillOpacity:1, strokeColor:'#ffffff', strokeWeight:2 } }); marker.addListener('click', () => { const link = place.googleMapsURI ? `<br><a href="${escapeHtml(place.googleMapsURI)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''; infoWindow.setContent(`<strong>${escapeHtml(place.displayName || 'Hotel')}</strong>${place.formattedAddress ? `<br>${escapeHtml(place.formattedAddress)}` : ''}${place.rating ? `<br>Rating: ${place.rating}` : ''}${link}`); infoWindow.open(map, marker); }); hotelMarkers.push(marker); }); document.querySelector('#status').textContent = `${places.length} hotels found nearby`; } catch (error) { console.error(error); document.querySelector('#status').textContent = `Ошибка поиска отелей: ${error.message || 'неизвестная ошибка'}`; } }
     function focusLocation(index) { const x = locations[index]; if (!x || x.hidden) return; infoWindow.setContent(`<div style="line-height:1.5">${locationNameHeading('local',x)}${x.address ? `<br><b>${t('address')}:</b> ${escapeHtml(x.address)}` : ''}${x.marketState ? `<span class="market-line"><b>${t('marketState')}</b><span class="market-value">${escapeHtml(x.marketState)}</span></span>` : ''}${x.cxStatus ? `<br><b>CX ${t('status')}:</b> ${escapeHtml(x.cxStatus)}` : ''}${x.status ? `<br><b>${t('status')}:</b> ${escapeHtml(x.status)}` : ''}${x.week ? `<br><b>${t('week')}:</b> ${escapeHtml(x.week)}` : ''}${x.crewLead ? `<br><b>${t('crewLead')}:</b> ${escapeHtml(x.crewLead)}` : ''}<br><a href="${escapeHtml(x.mapsLink)}" target="_blank" rel="noopener">${t('openMaps')}</a><div class="map-card-actions"><button type="button" onclick="addLocationToRoute(${index})">${t('addToRoute')}</button>${mapAddButton(`pinLocationToMap(${index})`)}<button type="button" class="map-card-hotel" title="Find hotels nearby" aria-label="Find hotels nearby" onclick="findHotelsNearLocation(locations[${index}])">⌂</button><button type="button" class="map-card-hide" onclick="hideLocation(${index})">${t('hideButton')}</button><button type="button" onclick="routeToIntekOffice(${index})">Intek</button>${String(x.locationType || '').trim().toUpperCase() !== 'WH' ? `<button type="button" onclick="routeToWarehouse(${index})">WH</button>` : ''}${markerColorControl('local', index, x)}${locationNameButton('local',index)}</div></div>`); infoWindow.open(map, markers[index]); document.querySelectorAll('.place').forEach(el => el.classList.toggle('active', Number(el.dataset.index) === index)); }
-    function initMap() { map = new google.maps.Map(document.getElementById('map'), { center:{lat:55.751244,lng:37.618423}, zoom:5 }); infoWindow = new google.maps.InfoWindow({ maxWidth:430 }); directionsService = new google.maps.DirectionsService(); directionsRenderer = new google.maps.DirectionsRenderer({ map, suppressMarkers:true }); locationLabels = createLocationLabelsOverlay(map, locations); locations.forEach((x, i) => { const markerTitle = [x.name, x.marketState ? `Market: ${x.marketState}` : ''].filter(Boolean).join('\n'); const marker = new google.maps.Marker({ position:{lat:x.lat,lng:x.lng}, map, title:markerTitle, icon:markerIcon(x) }); marker.addListener('click', () => focusLocation(i)); markers.push(marker); }); if (locations.length) { const bounds = new google.maps.LatLngBounds(); locations.forEach(x => bounds.extend({lat:x.lat,lng:x.lng})); map.fitBounds(bounds); } setupFilters(); renderList(); }
+    function initMap() { map = new google.maps.Map(document.getElementById('map'), personalMap ? { center:{lat:39.5,lng:-98.35}, zoom:4 } : { center:{lat:55.751244,lng:37.618423}, zoom:5 }); infoWindow = new google.maps.InfoWindow({ maxWidth:430 }); directionsService = new google.maps.DirectionsService(); directionsRenderer = new google.maps.DirectionsRenderer({ map, suppressMarkers:true }); locationLabels = createLocationLabelsOverlay(map, locations); locations.forEach((x, i) => { const markerTitle = [x.name, x.marketState ? `Market: ${x.marketState}` : ''].filter(Boolean).join('\n'); const marker = new google.maps.Marker({ position:{lat:x.lat,lng:x.lng}, map, title:markerTitle, icon:markerIcon(x) }); marker.addListener('click', () => focusLocation(i)); markers.push(marker); }); if (locations.length) { const bounds = new google.maps.LatLngBounds(); locations.forEach(x => bounds.extend({lat:x.lat,lng:x.lng})); map.fitBounds(bounds); } setupFilters(); renderList(); }
     window.initMap = initMap;
     function coordinatesFromQuery(query) { const match = String(query).trim().match(/^(-?\d{1,2}(?:\.\d+)?)\s*[,;]\s*(-?\d{1,3}(?:\.\d+)?)$/); if (!match) return null; const lat = Number(match[1]); const lng = Number(match[2]); return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null; }
     function clearExternalSearchMarker() { if (externalSearchMarker) externalSearchMarker.setMap(null); externalSearchMarker = null; externalSearchResult = null; locationLabels?.draw(); }
@@ -1214,9 +1224,23 @@ const nameI = find(['name','название','локация','место','lin
       setTimeout(() => { if (!map) document.querySelector('#status').textContent = 'Карта не запустилась. Проверьте Maps JavaScript API, billing и ограничения API key.'; }, 8000);
     }
     const savedViewsStorageKey = 'locations-map-saved-views-v1';
-    const cloudViews = window.mapViewsCloud;
+    const cloudViews = !personalMap || window.mapViewsCloud?.mode === 'personal' ? window.mapViewsCloud : null;
+    const cloudViewsRequired = personalMap || cloudViews?.required;
+    const hostedMap = (window.mapViewsCloud?.onlineUrl || 'https://my-locations-map-sync.denvibly.chatgpt.site')+'/map';
+    const mapModeBase = window.parent !== window ? hostedMap : location.href.split(/[?#]/,1)[0];
+    document.querySelector('#personalMapLink').href = mapModeBase+'?mode=personal';
+    document.querySelector('#workMapLink').href = mapModeBase;
+    document.querySelector('#personalMapBanner').hidden = !personalMap;
+    document.querySelector('#personalMapEntry').hidden = personalMap;
     Object.assign(translations.ru,{cloudPopupBlocked:'Разрешите открытие окна входа и нажмите «Войти» ещё раз.',cloudNeedsSignIn:'Войдите в аккаунт для общих сохранений. Карта остаётся на этом адресе.'});
     Object.assign(translations.en,{cloudPopupBlocked:'Allow the sign-in window and click Sign in again.',cloudNeedsSignIn:'Sign in for account-backed views. The map stays at this address.'});
+    Object.assign(translations.ru,{personalMapTitle:'Личные поездки',openPersonalMap:'Открыть режим личных поездок',backToWorkMap:'К рабочей карте',personalMapViews:'Личные виды карты',personalSearch:'Найти место, адрес или координаты…',personalViewsHint:'Рабочие объекты здесь не загружаются. Сохранённые виды видны только в вашем аккаунте в режиме личных поездок.',personalSignIn:'Войдите, чтобы сохранять личные виды.',workSignIn:'Войдите для синхронизации рабочих видов.',viewModeMismatch:'Этот файл относится к другому режиму карты.'});
+    Object.assign(translations.en,{personalMapTitle:'Personal trips',openPersonalMap:'Open personal trip planner',backToWorkMap:'Back to work map',personalMapViews:'Personal map views',personalSearch:'Search a place, address, or coordinates…',personalViewsHint:'Work locations are not loaded here. Saved views are available only in your account in personal trip mode.',personalSignIn:'Sign in to save personal views.',workSignIn:'Sign in to sync work views.',viewModeMismatch:'This file belongs to a different map mode.'});
+    if (personalMap) {
+      document.querySelector('#search').dataset.i18nPlaceholder = 'personalSearch';
+      document.querySelector('#savedViews summary').dataset.i18n = 'personalMapViews';
+      document.querySelector('#savedViews').open = true;
+    }
     translations.ru.openView='Открыть';
     translations.en.openView='Open';
     let cloudViewsReady = false, cloudViewsBusy = false;
@@ -1238,6 +1262,7 @@ const nameI = find(['name','название','локация','место','lin
       return !state.viewport || (Number.isFinite(state.viewport.center?.lat) && Number.isFinite(state.viewport.center?.lng) && Math.abs(state.viewport.center.lat) <= 90 && Math.abs(state.viewport.center.lng) <= 180);
     }
     function readSavedMapViews() {
+      if (personalMap) return { version:1, activeId:'', views:[] };
       try {
         const raw = localStorage.getItem(savedViewsStorageKey);
         if (!raw) return { version:1, activeId:'', views:[] };
@@ -1267,8 +1292,8 @@ const nameI = find(['name','название','локация','место','lin
         select.appendChild(option);
       });
       select.value = selectedSavedViewId;
-      select.setAttribute('aria-label', t('savedViews'));
-      const available = !cloudViewsBusy && (!cloudViews?.required || cloudViewsReady);
+      select.setAttribute('aria-label', t(personalMap ? 'personalMapViews' : 'savedViews'));
+      const available = !cloudViewsBusy && (!cloudViewsRequired || cloudViewsReady);
       select.disabled = !map || !savedMapViews.views.length || !available;
       document.querySelector('#saveNewView').disabled = !map || !available;
       const selected = savedMapViews.views.some(view => view.id === selectedSavedViewId);
@@ -1276,19 +1301,24 @@ const nameI = find(['name','название','локация','место','lin
       document.querySelector('#openSavedView').disabled = !map || !selected || !available;
       document.querySelector('#deleteSavedView').disabled = !selected || !available;
       document.querySelector('#importMapViews').disabled = !map || !available;
+      document.querySelector('#exportMapViews').disabled = personalMap && !available;
+      const personalLink = document.querySelector('#personalMapLink');
+      personalLink.textContent=t(!cloudViewsReady && cloudViewsRequired ? 'cloudNeedsSignIn' : 'openPersonalMap');
+      personalLink.title=t('openPersonalMap');
       const accountLink = document.querySelector('#cloudAccountLink');
-      accountLink.textContent = t(cloudViews?.required ? cloudViewsReady ? 'cloudSignOut' : 'cloudSignIn' : 'cloudAccount');
-      accountLink.href = cloudViews?.required ? cloudViewsReady ? cloudViews.onlineUrl+'/signout-with-chatgpt?return_to=/bridge' : cloudViews.onlineUrl+'/bridge' : cloudViews?.onlineUrl+'/map' || '#';
-      accountLink.target = cloudViews?.standalone ? 'locations-map-account' : '_top';
-      document.querySelector('#cloudViewStatus').textContent = cloudViews?.required ? cloudViewsReady ? `${t('cloudConnected')}: ${cloudViews.user?.name || cloudViews.user?.email || ''}` : t('cloudLoading') : t('cloudLocal');
+      accountLink.textContent = t(cloudViewsRequired ? cloudViewsReady ? 'cloudSignOut' : 'cloudSignIn' : 'cloudAccount');
+      if (personalMap) accountLink.href = cloudViewsReady ? (cloudViews?.onlineUrl || new URL(hostedMap).origin)+'/signout-with-chatgpt?return_to='+encodeURIComponent('/map?mode=personal') : hostedMap+'?mode=personal';
+      else accountLink.href = cloudViews?.required ? cloudViewsReady ? cloudViews.onlineUrl+'/signout-with-chatgpt?return_to=/bridge' : cloudViews.onlineUrl+'/bridge' : hostedMap;
+      accountLink.target = cloudViews?.standalone ? personalMap ? 'locations-map-personal-account' : 'locations-map-account' : '_top';
+      document.querySelector('#cloudViewStatus').textContent = cloudViewsReady ? `${t('cloudConnected')}: ${cloudViews?.user?.name || cloudViews?.user?.email || ''}` : t(personalMap ? 'personalSignIn' : cloudViewsRequired ? 'workSignIn' : 'cloudLocal');
       document.querySelector('#retryCloudViews').hidden = !cloudViews?.required || cloudViewsReady;
-      document.querySelector('[data-i18n="savedViewsHint"]').textContent = t(cloudViews?.required ? 'cloudHint' : 'savedViewsHint');
+      document.querySelector('[data-i18n="savedViewsHint"]').textContent = t(personalMap ? 'personalViewsHint' : cloudViews?.required ? 'cloudHint' : 'savedViewsHint');
       document.querySelector('#savedViewName').setAttribute('aria-label', t('viewName'));
       const message = document.querySelector('#savedViewMessage');
       if (message.dataset.messageKey) message.textContent = `${t(message.dataset.messageKey)}${message.dataset.detail ? ` ${message.dataset.detail}` : ''}`;
     }
     async function persistSavedMapViews(next) {
-      if (cloudViews?.required) {
+      if (cloudViewsRequired) {
         if (!cloudViewsReady || cloudViewsBusy) { savedViewMessage('cloudError'); return false; }
         cloudViewsBusy = true;
         renderSavedMapViews();
@@ -1311,6 +1341,7 @@ const nameI = find(['name','название','локация','место','lin
       return true;
     }
     function cacheCloudViews(saved) {
+      if (personalMap) return;
       try {
         const raw=JSON.stringify(saved);
         localStorage.setItem(savedViewsStorageKey,raw);
@@ -1336,9 +1367,9 @@ const nameI = find(['name','название','локация','место','lin
       } catch {
         cloudViewsReady=false;
         renderSavedMapViews();
-        const messageKey=cloudViews.standalone && !cloudViews.user ? 'cloudNeedsSignIn' : 'cloudError';
+        const messageKey=cloudViews.standalone && !cloudViews.user ? personalMap ? 'personalSignIn' : 'workSignIn' : 'cloudError';
         document.querySelector('#cloudViewStatus').textContent=t(messageKey);
-        savedViewMessage(messageKey);
+        if (messageKey==='cloudError') savedViewMessage(messageKey);
         return false;
       } finally {cloudViewsInitializing=false;}
     }
@@ -1361,11 +1392,13 @@ const nameI = find(['name','название','локация','место','lin
       } catch {} finally {cloudRefreshInProgress=false;}
     }
     function exportSavedMapViews() {
-      const blob=new Blob([JSON.stringify(savedMapViews,null,2)],{type:'application/json'});
+      if (personalMap && !cloudViewsReady) return;
+      const library=personalMap ? {...savedMapViews,mode:'personal'} : savedMapViews;
+      const blob=new Blob([JSON.stringify(library,null,2)],{type:'application/json'});
       const link=document.createElement('a');
       const url=URL.createObjectURL(blob);
       link.href=url;
-      link.download='map-views.json';
+      link.download=personalMap ? 'personal-map-views.json' : 'map-views.json';
       link.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
@@ -1373,6 +1406,7 @@ const nameI = find(['name','название','локация','место','lin
       if (!file || file.size>5*1024*1024) {savedViewMessage('importViewsError');return;}
       try {
         const imported=JSON.parse(await file.text());
+        if ((imported.mode ?? 'work') !== (personalMap ? 'personal' : 'work')) {savedViewMessage('viewModeMismatch');return;}
         if (imported.version!==1 || !Array.isArray(imported.views) || !imported.views.every(view=>typeof view.name==='string' && validSavedMapViewState(view.state))) throw new Error('Invalid import');
         const names=new Set(savedMapViews.views.map(view=>view.name.toLowerCase()));
         const views=imported.views.map(view=>{
@@ -1545,8 +1579,12 @@ const nameI = find(['name','название','локация','место','lin
     });
     window.addEventListener('map-cloud-disconnected',()=>{
       cloudViewsReady=false;
+      if (personalMap) {
+        savedMapViews={version:1,activeId:'',views:[]};
+        selectedSavedViewId='';
+        selectedSavedViewVersion=0;
+      }
       renderSavedMapViews();
-      document.querySelector('#cloudViewStatus').textContent=t('cloudNeedsSignIn');
     });
     window.addEventListener('focus',refreshCloudViewList);
     document.addEventListener('visibilitychange',refreshCloudViewList);
@@ -1728,6 +1766,7 @@ const nameI = find(['name','название','локация','место','lin
     const originalApplyLanguage = applyLanguage;
     applyLanguage = function() {
       originalApplyLanguage();
+      if (personalMap) document.title = t('personalMapTitle');
       const summary = document.querySelector('#routeResult.has-time .route-time-details');
       if (summary) renderRouteSummary(Number(summary.dataset.seconds), Number(summary.dataset.distance), Number(summary.dataset.departedAt));
       renderSavedMapViews();
