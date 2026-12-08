@@ -293,6 +293,8 @@
     Object.assign(translations.en,{routePlanHeading:'Plan your trip',routePlanDeparture:'Depart at',routePlanArrival:'Arrive by',routePlanReset:'Reset',routePlanResetHint:'Return to departure when the route was built',routePlanHint:'Edit either field to recalculate the other. Uses the driving time above, rounded to minutes.',plannedArrival:'Planned arrival ≈',invalidPlanTime:'Choose a valid date and time in your device time zone.',planDeparturePast:'The calculated departure time has already passed.'});
     Object.assign(translations.ru,{temporaryNameButton:'Задать временное название',temporaryNamePrompt:'Временное название, до 80 символов (до перезагрузки). Пустое поле — убрать название:',temporaryNameNote:'Временное название · до перезагрузки',temporaryNameSet:'Временное название задано.',temporaryNameRemoved:'Временное название убрано.'});
     Object.assign(translations.en,{temporaryNameButton:'Give a temporary name',temporaryNamePrompt:'Temporary name, up to 80 characters (until reload). Leave blank to remove:',temporaryNameNote:'Temporary name · until reload',temporaryNameSet:'Temporary name set.',temporaryNameRemoved:'Temporary name removed.'});
+    Object.assign(translations.ru,{personalLabelButton:'Подписать или переименовать точку',personalLabelPrompt:'Подпись точки (до 80 символов). Оставьте поле пустым, чтобы убрать подпись. Изменение сохраняется вместе с личным видом:',personalLabelChanged:'Чтобы сохранить изменение подписи, нажмите «Сохранить» или «Обновить» в личных видах карты.'});
+    Object.assign(translations.en,{personalLabelButton:'Name or rename point',personalLabelPrompt:'Point label (up to 80 characters). Leave blank to remove the label. Changes are saved with the personal map view:',personalLabelChanged:'Click Save or Update in Personal map views to keep this label change.'});
     Object.assign(translations.ru,{customFilter2:'Custom Filter 2'});
     Object.assign(translations.en,{customFilter2:'Custom Filter 2'});
     Object.assign(translations.ru,{copyRoute:'Скопировать маршрут',copyRouteDone:'Маршрут скопирован в буфер обмена.',copyRouteEmpty:'Добавьте точки маршрута для копирования.',copyRouteInvalid:'Не найдены координаты точки',copyRouteFailed:'Не удалось скопировать маршрут. Разрешите доступ к буферу обмена и повторите.',copyCoordinates:'Координаты',copyAddressMissing:'не указан'});
@@ -313,19 +315,20 @@
     let map, infoWindow, directionsService, directionsRenderer, locationLabels, markers = [], hotelMarkers = [], addedMarkers = [], addedLocations = [], externalSearchMarker, externalSearchResult, locations = [], routeSelection = new Set(), highlightedRouteIndex = -1;
     const temporaryLocationNames = new Map();
     const routeLinks = new Set();
-    function temporaryLocationKey(kind, location) {
+    function temporaryLocationKey(kind, location, added = addedLocations) {
       if (kind === 'local') return `local:${JSON.stringify(savedLocationReference(location))}`;
-      const point = addedLocations.find(item=>Math.abs(item.lat-location.lat)<.000001 && Math.abs(item.lng-location.lng)<.000001) || location;
+      const point = kind === 'added' ? location : added.find(item=>Math.abs(item.lat-location.lat)<.000001 && Math.abs(item.lng-location.lng)<.000001) || location;
       return `point:${point.lat},${point.lng}`;
     }
     function temporaryLocationName(kind, location) { return temporaryLocationNames.get(temporaryLocationKey(kind,location)) || ''; }
     function locationDisplayName(kind, location) { return temporaryLocationName(kind,location) || location.name; }
     function locationNameHeading(kind, location) {
       const temporary = temporaryLocationName(kind,location);
-      return `<strong class="map-location-name">${escapeHtml(temporary || location.name)}</strong>${temporary ? `<small class="temporary-name-note">${t('temporaryNameNote')}${kind === 'local' ? ` · ${escapeHtml(location.name)}` : ''}</small>` : ''}`;
+      return `<strong class="map-location-name">${escapeHtml(temporary || location.name)}</strong>${temporary && !personalMap ? `<small class="temporary-name-note">${t('temporaryNameNote')}${kind === 'local' ? ` · ${escapeHtml(location.name)}` : ''}</small>` : ''}`;
     }
     function locationNameButton(kind, index) {
-      return `<button type="button" class="map-card-add map-card-name" data-temporary-name="${kind}" title="${t('temporaryNameButton')}" aria-label="${t('temporaryNameButton')}" onclick="nameLocationTemporarily('${kind}',${index})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5M4 20l4-1L21 6a1.4 1.4 0 0 0 0-2l-1-1a1.4 1.4 0 0 0-2 0L5 16l-1 4ZM12 20h8"/></svg></button>`;
+      const label = t(personalMap ? 'personalLabelButton' : 'temporaryNameButton');
+      return `<button type="button" class="map-card-add map-card-name" data-${personalMap ? 'personal' : 'temporary'}-name="${kind}" title="${label}" aria-label="${label}" onclick="editLocationName('${kind}',${index})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5M4 20l4-1L21 6a1.4 1.4 0 0 0 0-2l-1-1a1.4 1.4 0 0 0-2 0L5 16l-1 4ZM12 20h8"/></svg></button>`;
     }
     function refreshTemporaryLocationNames() {
       locations.forEach((location,index)=>markers[index]?.setTitle?.([locationDisplayName('local',location),location.marketState ? `Market: ${location.marketState}` : ''].filter(Boolean).join('\n')));
@@ -333,17 +336,27 @@
       if (externalSearchResult) externalSearchMarker?.setTitle?.([locationDisplayName('external',externalSearchResult),externalSearchResult.address].filter(Boolean).join('\n'));
       locationLabels?.draw();
     }
-    function nameLocationTemporarily(kind, index) {
+    function normalizeLocationLabel(value) {
+      return typeof value === 'string' ? Array.from(value.trim().replace(/\s+/g,' ')).slice(0,80).join('') : '';
+    }
+    function editLocationName(kind, index) {
       const location = kind === 'local' ? locations[index] : kind === 'added' ? addedLocations[index] : externalSearchResult;
       if (!location) return;
-      const value = window.prompt(t('temporaryNamePrompt'),temporaryLocationName(kind,location));
+      const value = window.prompt(t(personalMap ? 'personalLabelPrompt' : 'temporaryNamePrompt'),temporaryLocationName(kind,location));
       if (value === null) return;
-      const name = Array.from(value.trim().replace(/\s+/g,' ')).slice(0,80).join('');
+      const name = normalizeLocationLabel(value);
       const key = temporaryLocationKey(kind,location);
       if (name) temporaryLocationNames.set(key,name); else temporaryLocationNames.delete(key);
+      if (personalMap && name) {
+        const labelsToggle = document.querySelector('#showLabelsToggle');
+        if (!labelsToggle.checked) {
+          labelsToggle.checked = true;
+          locationLabels?.setEnabled(true);
+        }
+      }
       refreshTemporaryLocationNames();
       if (kind === 'local') focusLocation(index); else if (kind === 'added') showAddedLocationInfo(index); else showExternalSearchResultInfo();
-      document.querySelector('#status').textContent = t(name ? 'temporaryNameSet' : 'temporaryNameRemoved');
+      document.querySelector('#status').textContent = t(personalMap ? 'personalLabelChanged' : name ? 'temporaryNameSet' : 'temporaryNameRemoved');
       saveUndoState();
     }
 
@@ -1435,6 +1448,16 @@ const nameI = find(['name','название','локация','место','lin
       if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng) || Math.abs(point.lat) > 90 || Math.abs(point.lng) > 180) return null;
       return { lat:point.lat, lng:point.lng, name:String(point.name || ''), address:String(point.address || ''), mapsUri:String(point.mapsUri || ''), routeLabel:String(point.routeLabel || point.name || ''), hidden:!!point.hidden, markerColor:/^#[a-f0-9]{6}$/i.test(point.markerColor) ? point.markerColor : null };
     }
+    function savedPersonalLabels(added, preview, entries) {
+      if (!Array.isArray(entries)) return [];
+      const keys = new Set(added.map(point=>temporaryLocationKey('added',point)));
+      if (preview) keys.add(temporaryLocationKey('external',preview,added));
+      return entries.flatMap(entry=>{
+        if (!Array.isArray(entry) || !keys.has(entry[0])) return [];
+        const name = normalizeLocationLabel(entry[1]);
+        return name ? [[entry[0],name]] : [];
+      });
+    }
     function captureSavedMapView() {
       return {
         search:document.querySelector('#search').value,
@@ -1444,6 +1467,7 @@ const nameI = find(['name','название','локация','место','lin
         overrides:locations.filter(location => location.hidden || location.pinnedToMap || location.markerColor).map(location => ({ reference:savedLocationReference(location), hidden:!!location.hidden, pinnedToMap:!!location.pinnedToMap, markerColor:location.markerColor || null })),
         added:addedLocations.map(savedMapPoint).filter(Boolean),
         preview:savedMapPoint(externalSearchResult),
+        ...(personalMap ? { personalLabels:savedPersonalLabels(addedLocations,externalSearchResult,[...temporaryLocationNames]) } : {}),
         points:[...document.querySelectorAll('[data-route-point]')].map(input => {
           const location = locations.find(item => item.name === input.value.trim());
           return { value:input.value, reference:location ? savedLocationReference(location) : null, lat:input.dataset.routeLat, lng:input.dataset.routeLng };
@@ -1505,6 +1529,8 @@ const nameI = find(['name','название','локация','место','lin
         const location = findSavedLocation(override.reference);
         if (location) overrides.set(location, override); else missing++;
       });
+      const added = saved.added.map(savedMapPoint).filter(Boolean);
+      const preview = savedMapPoint(saved.preview);
       const state = {
         viewId:id,
         viewVersion:view.version || 0,
@@ -1523,7 +1549,9 @@ const nameI = find(['name','название','локация','место','lin
           return { value:'' };
         }),
         routeLinks:Array.isArray(saved.routeLinks)?saved.routeLinks:[],
-        added:saved.added.map(savedMapPoint).filter(Boolean),
+        added,
+        preview,
+        ...(personalMap ? { temporaryNames:savedPersonalLabels(added,preview,saved.personalLabels) } : {}),
         routePlan:normalizeRoutePlan(saved.routePlan),
         built:false,
         result:escapeHtml(t('routeHint')),
@@ -1533,14 +1561,6 @@ const nameI = find(['name','название','локация','место','lin
       hotelMarkers.forEach(marker => marker.setMap(null));
       hotelMarkers = [];
       restoreMapState(state);
-      const preview = savedMapPoint(saved.preview);
-      if (preview) {
-        showExternalSearchResult({ name:preview.name, position:preview, address:preview.address, mapsUri:preview.mapsUri, zoomToLocation:false });
-        externalSearchResult.markerColor = preview.markerColor;
-        if (preview.markerColor) externalSearchMarker.setIcon({ ...externalSearchMarker.getIcon(), fillColor:preview.markerColor });
-        infoWindow.close();
-        restoreMapViewport(saved.viewport);
-      }
       const remembered = await persistSavedMapViews({ ...savedMapViews, activeId:id });
       renderSavedMapViews();
       if (remembered) savedViewMessage(missingRoutePoints ? 'viewRouteMissing' : missing ? 'viewMissing' : 'viewLoaded', missingRoutePoints ? String(missingRoutePoints) : missing ? String(missing) : view.name);
