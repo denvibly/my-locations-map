@@ -29,6 +29,10 @@
     .my-location-button svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
     .my-location-button:focus-visible { outline:2px solid #1d63c5; outline-offset:2px; }
     .my-location-button:disabled { opacity:.5; cursor:wait; }
+    .map-north-button:not([hidden]) { display:inline-grid; place-items:center; flex:0 0 38px; }
+    .map-north-button svg { width:22px; height:22px; }
+    .map-north-button:disabled { opacity:.45; cursor:default; }
+    #map.is-rotating, #map.is-rotating .gm-style * { cursor:grabbing !important; }
     .my-location-message { margin:0 0 5px; color:var(--muted); font-size:12px; }
     .my-location-message:empty { margin:0; }
     .my-location-open-tab { color:var(--accent); font-size:12px; }
@@ -244,6 +248,7 @@
         <button id="addToMap" class="find-hotel search-add" type="button" title="Добавить на карту" aria-label="Добавить на карту"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 20s-7-6-7-11a7 7 0 0 1 14 0c0 2-1 4-2 5"/><circle cx="13" cy="9" r="2"/><path d="M18 17v6m-3-3h6"/></svg></button>
         <button id="addSearchToRoute" class="find-hotel search-add" type="button" title="Добавить в маршрут" aria-label="Добавить в маршрут"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M7 5h5a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h3m7-4v8m-4-4h8"/></svg></button>
         <button id="myLocationButton" class="refresh-locations my-location-button" type="button" data-i18n-tooltip="myLocation" title="Моё местоположение" aria-label="Моё местоположение" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
+        <button id="mapNorthButton" class="refresh-locations map-north-button" type="button" aria-label="Север вверх" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m12 4 3.7 8H8.3Z" fill="#dc2626"/><path d="m12 20-3.7-8h7.4Z" fill="currentColor"/></svg></button>
         <button id="refreshLocations" class="refresh-locations" type="button" title="Обновить локации" aria-label="Обновить локации">↻</button><button id="languageToggle" class="language-toggle" type="button" aria-label="Switch language">EN</button>
       </div>
       <p id="myLocationMessage" class="my-location-message" role="status"></p>
@@ -317,6 +322,8 @@
     Object.assign(translations.en,{personalLabelButton:'Name or rename point',personalLabelPrompt:'Point label (up to 80 characters). Leave blank to remove the label. Changes are saved with the personal map view:',personalLabelChanged:'Click Save or Update in Personal map views to keep this label change.'});
     Object.assign(translations.ru,{myLocation:'Моё местоположение',myLocationLoading:'Определяю местоположение…',myLocationShown:'Вы отмечены синей точкой.',myLocationBlocked:'Доступ к местоположению заблокирован. Разрешите геолокацию для сайта в настройках браузера.',myLocationUnavailable:'Не удалось определить местоположение. Проверьте, включена ли геолокация на устройстве.',myLocationTimeout:'Устройство не успело определить местоположение. Попробуйте ещё раз.',myLocationUnsupported:'Геолокация недоступна. Попробуйте открыть карту в браузере по HTTPS.',myLocationOpenTab:'Открыть личную карту в отдельной вкладке'});
     Object.assign(translations.en,{myLocation:'My location',myLocationLoading:'Finding your location…',myLocationShown:'The blue dot shows your location.',myLocationBlocked:'Location access is blocked. Allow location access for this site in your browser settings.',myLocationUnavailable:'Could not determine your location. Check whether location services are enabled on your device.',myLocationTimeout:'Finding your location took too long. Please try again.',myLocationUnsupported:'Geolocation is unavailable here. Try opening the map in a browser over HTTPS.',myLocationOpenTab:'Open the personal map in a separate tab'});
+    Object.assign(translations.ru,{mapNorth:'Север вверх',mapRotationHint:'Зажмите левый Ctrl и потяните карту влево или вправо. Нажмите компас, чтобы вернуть север вверх.',mapRotationUnavailable:'Поворот недоступен в текущем режиме отображения карты.'});
+    Object.assign(translations.en,{mapNorth:'North up',mapRotationHint:'Hold Left Ctrl and drag the map left or right. Click the compass to reset to north up.',mapRotationUnavailable:'Rotation is unavailable in the current map rendering mode.'});
     Object.assign(translations.ru,{customFilter2:'Custom Filter 2'});
     Object.assign(translations.en,{customFilter2:'Custom Filter 2'});
     Object.assign(translations.ru,{copyRoute:'Скопировать маршрут',copyRouteDone:'Маршрут скопирован в буфер обмена.',copyRouteEmpty:'Добавьте точки маршрута для копирования.',copyRouteInvalid:'Не найдены координаты точки',copyRouteFailed:'Не удалось скопировать маршрут. Разрешите доступ к буферу обмена и повторите.',copyCoordinates:'Координаты',copyAddressMissing:'не указан'});
@@ -1253,7 +1260,7 @@ const nameI = find(['name','название','локация','место','lin
     function addAddedLocationToRoute(index) { addRoutePoint(addedLocations[index]); }
     async function findHotelsNearLocation(location) { hotelMarkers.forEach(marker => marker.setMap(null)); hotelMarkers = []; document.querySelector('#status').textContent = 'Поиск отелей рядом…'; try { const { Place } = await google.maps.importLibrary('places'); const { places } = await Place.searchNearby({ fields:['displayName','location','formattedAddress','googleMapsURI','rating'], includedPrimaryTypes:['hotel'], maxResultCount:20, rankPreference:'DISTANCE', locationRestriction:{ center:{ lat:location.lat, lng:location.lng }, radius:10000 } }); places.forEach(place => { const marker = new google.maps.Marker({ map, position:place.location, title:place.displayName, icon:{ path:google.maps.SymbolPath.CIRCLE, scale:8, fillColor:'#7c3aed', fillOpacity:1, strokeColor:'#ffffff', strokeWeight:2 } }); marker.addListener('click', () => { const link = place.googleMapsURI ? `<br><a href="${escapeHtml(place.googleMapsURI)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''; infoWindow.setContent(`<strong>${escapeHtml(place.displayName || 'Hotel')}</strong>${place.formattedAddress ? `<br>${escapeHtml(place.formattedAddress)}` : ''}${place.rating ? `<br>Rating: ${place.rating}` : ''}${link}`); infoWindow.open(map, marker); }); hotelMarkers.push(marker); }); document.querySelector('#status').textContent = `${places.length} hotels found nearby`; } catch (error) { console.error(error); document.querySelector('#status').textContent = `Ошибка поиска отелей: ${error.message || 'неизвестная ошибка'}`; } }
     function focusLocation(index) { const x = locations[index]; if (!x || x.hidden) return; infoWindow.setContent(`<div style="line-height:1.5">${locationNameHeading('local',x)}${x.address ? `<br><b>${t('address')}:</b> ${escapeHtml(x.address)}` : ''}${x.marketState ? `<span class="market-line"><b>${t('marketState')}</b><span class="market-value">${escapeHtml(x.marketState)}</span></span>` : ''}${x.cxStatus ? `<br><b>CX ${t('status')}:</b> ${escapeHtml(x.cxStatus)}` : ''}${x.status ? `<br><b>${t('status')}:</b> ${escapeHtml(x.status)}` : ''}${x.week ? `<br><b>${t('week')}:</b> ${escapeHtml(x.week)}` : ''}${x.crewLead ? `<br><b>${t('crewLead')}:</b> ${escapeHtml(x.crewLead)}` : ''}<br><a href="${escapeHtml(x.mapsLink)}" target="_blank" rel="noopener">${t('openMaps')}</a><div class="map-card-actions"><button type="button" onclick="addLocationToRoute(${index})">${t('addToRoute')}</button>${mapAddButton(`pinLocationToMap(${index})`)}<button type="button" class="map-card-hotel" title="Find hotels nearby" aria-label="Find hotels nearby" onclick="findHotelsNearLocation(locations[${index}])">⌂</button><button type="button" class="map-card-hide" onclick="hideLocation(${index})">${t('hideButton')}</button><button type="button" onclick="routeToIntekOffice(${index})">Intek</button>${String(x.locationType || '').trim().toUpperCase() !== 'WH' ? `<button type="button" onclick="routeToWarehouse(${index})">WH</button>` : ''}${markerColorControl('local', index, x)}${locationNameButton('local',index)}</div></div>`); infoWindow.open(map, markers[index]); document.querySelectorAll('.place').forEach(el => el.classList.toggle('active', Number(el.dataset.index) === index)); }
-    function initMap() { map = new google.maps.Map(document.getElementById('map'), personalMap ? { center:{lat:39.5,lng:-98.35}, zoom:4 } : { center:{lat:55.751244,lng:37.618423}, zoom:5 }); infoWindow = new google.maps.InfoWindow({ maxWidth:430 }); directionsService = new google.maps.DirectionsService(); directionsRenderer = new google.maps.DirectionsRenderer({ map, suppressMarkers:true }); locationLabels = createLocationLabelsOverlay(map, locations); locations.forEach((x, i) => { const markerTitle = [x.name, x.marketState ? `Market: ${x.marketState}` : ''].filter(Boolean).join('\n'); const marker = new google.maps.Marker({ position:{lat:x.lat,lng:x.lng}, map, title:markerTitle, icon:markerIcon(x) }); marker.addListener('click', () => focusLocation(i)); markers.push(marker); }); if (locations.length) { const bounds = new google.maps.LatLngBounds(); locations.forEach(x => bounds.extend({lat:x.lat,lng:x.lng})); map.fitBounds(bounds); } setupFilters(); renderList(); }
+    function initMap() { map = new google.maps.Map(document.getElementById('map'), personalMap ? { center:{lat:39.5,lng:-98.35}, zoom:4, renderingType:'VECTOR', heading:0, tilt:0, headingInteractionEnabled:true, tiltInteractionEnabled:false, isFractionalZoomEnabled:false } : { center:{lat:55.751244,lng:37.618423}, zoom:5 }); infoWindow = new google.maps.InfoWindow({ maxWidth:430 }); directionsService = new google.maps.DirectionsService(); directionsRenderer = new google.maps.DirectionsRenderer({ map, suppressMarkers:true }); locationLabels = createLocationLabelsOverlay(map, locations); locations.forEach((x, i) => { const markerTitle = [x.name, x.marketState ? `Market: ${x.marketState}` : ''].filter(Boolean).join('\n'); const marker = new google.maps.Marker({ position:{lat:x.lat,lng:x.lng}, map, title:markerTitle, icon:markerIcon(x) }); marker.addListener('click', () => focusLocation(i)); markers.push(marker); }); if (locations.length) { const bounds = new google.maps.LatLngBounds(); locations.forEach(x => bounds.extend({lat:x.lat,lng:x.lng})); map.fitBounds(bounds); } setupFilters(); renderList(); }
     window.initMap = initMap;
     function coordinatesFromQuery(query) { const match = String(query).trim().match(/^(-?\d{1,2}(?:\.\d+)?)\s*[,;]\s*(-?\d{1,3}(?:\.\d+)?)$/); if (!match) return null; const lat = Number(match[1]); const lng = Number(match[2]); return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null; }
     function clearExternalSearchMarker() { if (externalSearchMarker) externalSearchMarker.setMap(null); externalSearchMarker = null; externalSearchResult = null; locationLabels?.draw(); }
@@ -1593,13 +1600,14 @@ const nameI = find(['name','название','локация','место','lin
     }
     function currentMapViewport() {
       const center = map?.getCenter();
-      return center ? { center:{ lat:center.lat(), lng:center.lng() }, zoom:map.getZoom(), mapTypeId:map.getMapTypeId() } : null;
+      return center ? { center:{ lat:center.lat(), lng:center.lng() }, zoom:map.getZoom(), mapTypeId:map.getMapTypeId(), ...(personalMap ? {heading:normalizeMapHeading(map.getHeading?.())} : {}) } : null;
     }
     function restoreMapViewport(viewport) {
       if (!viewport || !Number.isFinite(viewport.center?.lat) || !Number.isFinite(viewport.center?.lng)) return;
       const options = { center:viewport.center };
       if (Number.isFinite(viewport.zoom)) options.zoom = viewport.zoom;
       if (['roadmap', 'satellite', 'terrain', 'hybrid'].includes(viewport.mapTypeId)) options.mapTypeId = viewport.mapTypeId;
+      if (personalMap) options.heading = normalizeMapHeading(viewport.heading);
       map.setOptions(options);
     }
     async function saveNamedMapView(update = false) {
@@ -1907,6 +1915,86 @@ const nameI = find(['name','название','локация','место','lin
       },error=>finish(error.code===1 ? 'myLocationBlocked' : error.code===3 ? 'myLocationTimeout' : 'myLocationUnavailable'),{enableHighAccuracy:true,timeout:12000,maximumAge:0});
     }
     myLocationButton.addEventListener('click',findMyLocation);
+    const mapNorthButton = document.querySelector('#mapNorthButton');
+    mapNorthButton.hidden = !personalMap;
+    function normalizeMapHeading(heading) {
+      return Number.isFinite(heading) ? (heading % 360 + 360) % 360 : 0;
+    }
+    function canRotateMap() {
+      return personalMap && map?.getRenderingType?.() === 'VECTOR';
+    }
+    function renderMapCompass() {
+      const available = canRotateMap();
+      mapNorthButton.disabled = !available;
+      mapNorthButton.title = t(available ? 'mapRotationHint' : 'mapRotationUnavailable');
+      mapNorthButton.setAttribute('aria-label',t(available ? 'mapNorth' : 'mapRotationUnavailable'));
+      mapNorthButton.querySelector('svg').style.transform = `rotate(${-normalizeMapHeading(map?.getHeading?.())}deg)`;
+    }
+    function enableMapRotation() {
+      const surface = document.querySelector('#map');
+      let drag = null, suppressClick = false;
+      const isOnMap = event => event.target instanceof Element && surface.contains(event.target);
+      function consume(event) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+      function finishDrag(event) {
+        if (!drag || (event?.pointerId !== undefined && drag.id !== event.pointerId)) return;
+        const {id,changed} = drag;
+        drag = null;
+        surface.classList.remove('is-rotating');
+        if (surface.hasPointerCapture(id)) surface.releasePointerCapture(id);
+        if (changed) saveUndoState();
+      }
+      window.addEventListener('pointerdown',event=>{
+        if (drag) return;
+        suppressClick = false;
+        if (!canRotateMap() || !event.ctrlKey || event.altKey || event.metaKey || event.button !== 0 || event.pointerType !== 'mouse' || !isOnMap(event)) return;
+        if (event.target.closest('button,a,input,select,textarea,[role="button"],[role="dialog"]') || map.getStreetView?.()?.getVisible?.()) return;
+        drag = {id:event.pointerId, x:event.clientX, heading:normalizeMapHeading(map.getHeading()), changed:false};
+        suppressClick = true;
+        surface.setPointerCapture(event.pointerId);
+        surface.classList.add('is-rotating');
+        consume(event);
+      },true);
+      window.addEventListener('pointermove',event=>{
+        if (drag?.id !== event.pointerId) return;
+        const delta = event.clientX - drag.x;
+        drag.x = event.clientX;
+        consume(event);
+        if (!event.ctrlKey || !delta || !canRotateMap()) return;
+        drag.heading = normalizeMapHeading(drag.heading - delta * .5);
+        drag.changed = true;
+        map.setHeading(drag.heading);
+      },true);
+      window.addEventListener('pointerup',event=>{
+        if (drag?.id !== event.pointerId) return;
+        consume(event);
+        finishDrag(event);
+      },true);
+      window.addEventListener('pointercancel',finishDrag,true);
+      surface.addEventListener('lostpointercapture',finishDrag);
+      window.addEventListener('blur',finishDrag);
+      window.addEventListener('click',event=>{
+        if (!suppressClick || !isOnMap(event) || event.detail === 0) return;
+        suppressClick = false;
+        consume(event);
+      },true);
+      window.addEventListener('contextmenu',event=>{
+        if (suppressClick && event.ctrlKey && isOnMap(event)) consume(event);
+      },true);
+      mapNorthButton.addEventListener('click',()=>{
+        if (!canRotateMap()) return;
+        map.setHeading(0);
+        saveUndoState();
+      });
+      map.addListener?.('heading_changed',()=>{
+        renderMapCompass();
+        locationLabels?.draw();
+      });
+      map.addListener?.('renderingtype_changed',renderMapCompass);
+      renderMapCompass();
+    }
     function enableCoordinateInspection() {
       let coordinateWindow;
       const inspect = event => {
@@ -1931,7 +2019,10 @@ const nameI = find(['name','название','локация','место','lin
     const originalInitMap = initMap;
     initMap = async function() {
       originalInitMap();
-      if (personalMap) myLocationButton.disabled = false;
+      if (personalMap) {
+        myLocationButton.disabled = false;
+        enableMapRotation();
+      }
       enableCoordinateInspection();
       undoBaseline = captureUndoState();
       renderSavedMapViews();
@@ -1943,8 +2034,11 @@ const nameI = find(['name','название','локация','место','lin
     const originalApplyLanguage = applyLanguage;
     applyLanguage = function() {
       originalApplyLanguage();
-      if (personalMap) document.title = t('personalMapTitle');
-      if (personalMap) renderMyLocationMessage();
+      if (personalMap) {
+        document.title = t('personalMapTitle');
+        renderMyLocationMessage();
+        renderMapCompass();
+      }
       const summary = document.querySelector('#routeResult.has-time .route-time-details');
       if (summary) renderRouteSummary(Number(summary.dataset.seconds), Number(summary.dataset.distance), Number(summary.dataset.departedAt));
       renderSavedMapViews();
