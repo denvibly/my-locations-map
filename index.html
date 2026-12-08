@@ -25,6 +25,13 @@
     .search-add svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
     .refresh-locations { width:38px; height:38px; border:1px solid #b8d8d0; border-radius:8px; background:#fff; color:var(--accent); font-size:21px; line-height:1; cursor:pointer; }
     .refresh-locations:hover { background:var(--soft); }
+    .my-location-button:not([hidden]) { display:inline-grid; place-items:center; color:#1d63c5; flex:0 0 38px; }
+    .my-location-button svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+    .my-location-button:focus-visible { outline:2px solid #1d63c5; outline-offset:2px; }
+    .my-location-button:disabled { opacity:.5; cursor:wait; }
+    .my-location-message { margin:0 0 5px; color:var(--muted); font-size:12px; }
+    .my-location-message:empty { margin:0; }
+    .my-location-open-tab { color:var(--accent); font-size:12px; }
     .language-toggle { min-width:42px; height:38px; padding:0 8px; border:1px solid #b8d8d0; border-radius:8px; background:#fff; color:var(--accent); font:inherit; font-size:11px; font-weight:800; cursor:pointer; }
     .language-toggle:hover { background:var(--soft); }
     .saved-views { margin:16px 0; padding:12px; border:1px solid #d6e5e1; border-radius:12px; background:#f0f7f5; }
@@ -233,7 +240,14 @@
       <div id="personalMapBanner" class="personal-map-banner" hidden><strong data-i18n="personalMapTitle">Личные поездки</strong><a id="workMapLink" class="map-mode-link" data-i18n="backToWorkMap" href="?" target="_top">К рабочей карте</a></div>
       <div class="search-row"><input id="search" class="search" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Поиск сайта, адреса или координат…" /><button id="focusSearchLocation" class="search-focus" type="button" title="Показать на карте" aria-label="Показать найденную локацию на карте">⌕</button></div>
       <div id="searchSuggestions" class="search-suggestions"></div>
-      <div class="search-actions"><button id="addToMap" class="find-hotel search-add" type="button" title="Добавить на карту" aria-label="Добавить на карту"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 20s-7-6-7-11a7 7 0 0 1 14 0c0 2-1 4-2 5"/><circle cx="13" cy="9" r="2"/><path d="M18 17v6m-3-3h6"/></svg></button><button id="addSearchToRoute" class="find-hotel search-add" type="button" title="Добавить в маршрут" aria-label="Добавить в маршрут"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M7 5h5a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h3m7-4v8m-4-4h8"/></svg></button><button id="refreshLocations" class="refresh-locations" type="button" title="Обновить локации" aria-label="Обновить локации">↻</button><button id="languageToggle" class="language-toggle" type="button" aria-label="Switch language">EN</button></div>
+      <div class="search-actions">
+        <button id="addToMap" class="find-hotel search-add" type="button" title="Добавить на карту" aria-label="Добавить на карту"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 20s-7-6-7-11a7 7 0 0 1 14 0c0 2-1 4-2 5"/><circle cx="13" cy="9" r="2"/><path d="M18 17v6m-3-3h6"/></svg></button>
+        <button id="addSearchToRoute" class="find-hotel search-add" type="button" title="Добавить в маршрут" aria-label="Добавить в маршрут"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M7 5h5a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h3m7-4v8m-4-4h8"/></svg></button>
+        <button id="myLocationButton" class="refresh-locations my-location-button" type="button" data-i18n-tooltip="myLocation" title="Моё местоположение" aria-label="Моё местоположение" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
+        <button id="refreshLocations" class="refresh-locations" type="button" title="Обновить локации" aria-label="Обновить локации">↻</button><button id="languageToggle" class="language-toggle" type="button" aria-label="Switch language">EN</button>
+      </div>
+      <p id="myLocationMessage" class="my-location-message" role="status"></p>
+      <a id="myLocationOpenTab" class="my-location-open-tab" data-i18n="myLocationOpenTab" href="https://denvibly.github.io/my-locations-map/?mode=personal" target="_blank" rel="noopener" hidden>Открыть личную карту в отдельной вкладке</a>
       <details id="savedViews" class="saved-views">
         <summary data-i18n="savedViews">Виды карты</summary>
         <div class="saved-view-account"><span id="cloudViewStatus"></span><a id="cloudAccountLink" target="_top"></a><button id="retryCloudViews" type="button" hidden>↻</button></div>
@@ -301,6 +315,8 @@
     Object.assign(translations.en,{temporaryNameButton:'Give a temporary name',temporaryNamePrompt:'Temporary name, up to 80 characters (until reload). Leave blank to remove:',temporaryNameNote:'Temporary name · until reload',temporaryNameSet:'Temporary name set.',temporaryNameRemoved:'Temporary name removed.'});
     Object.assign(translations.ru,{personalLabelButton:'Подписать или переименовать точку',personalLabelPrompt:'Подпись точки (до 80 символов). Оставьте поле пустым, чтобы убрать подпись. Изменение сохраняется вместе с личным видом:',personalLabelChanged:'Чтобы сохранить изменение подписи, нажмите «Сохранить» или «Обновить» в личных видах карты.'});
     Object.assign(translations.en,{personalLabelButton:'Name or rename point',personalLabelPrompt:'Point label (up to 80 characters). Leave blank to remove the label. Changes are saved with the personal map view:',personalLabelChanged:'Click Save or Update in Personal map views to keep this label change.'});
+    Object.assign(translations.ru,{myLocation:'Моё местоположение',myLocationLoading:'Определяю местоположение…',myLocationShown:'Вы отмечены синей точкой.',myLocationBlocked:'Доступ к местоположению заблокирован. Разрешите геолокацию для сайта в настройках браузера.',myLocationUnavailable:'Не удалось определить местоположение. Проверьте, включена ли геолокация на устройстве.',myLocationTimeout:'Устройство не успело определить местоположение. Попробуйте ещё раз.',myLocationUnsupported:'Геолокация недоступна. Попробуйте открыть карту в браузере по HTTPS.',myLocationOpenTab:'Открыть личную карту в отдельной вкладке'});
+    Object.assign(translations.en,{myLocation:'My location',myLocationLoading:'Finding your location…',myLocationShown:'The blue dot shows your location.',myLocationBlocked:'Location access is blocked. Allow location access for this site in your browser settings.',myLocationUnavailable:'Could not determine your location. Check whether location services are enabled on your device.',myLocationTimeout:'Finding your location took too long. Please try again.',myLocationUnsupported:'Geolocation is unavailable here. Try opening the map in a browser over HTTPS.',myLocationOpenTab:'Open the personal map in a separate tab'});
     Object.assign(translations.ru,{customFilter2:'Custom Filter 2'});
     Object.assign(translations.en,{customFilter2:'Custom Filter 2'});
     Object.assign(translations.ru,{copyRoute:'Скопировать маршрут',copyRouteDone:'Маршрут скопирован в буфер обмена.',copyRouteEmpty:'Добавьте точки маршрута для копирования.',copyRouteInvalid:'Не найдены координаты точки',copyRouteFailed:'Не удалось скопировать маршрут. Разрешите доступ к буферу обмена и повторите.',copyCoordinates:'Координаты',copyAddressMissing:'не указан'});
@@ -1844,6 +1860,53 @@ const nameI = find(['name','название','локация','место','lin
       } else return;
       saveUndoState();
     }
+    const myLocationButton = document.querySelector('#myLocationButton');
+    let myLocationMarker, myLocationAccuracy, myLocationMessageKey = '';
+    myLocationButton.hidden = !personalMap;
+    function renderMyLocationMessage(key = myLocationMessageKey) {
+      myLocationMessageKey = key;
+      document.querySelector('#myLocationMessage').textContent = key ? t(key) : '';
+      document.querySelector('#myLocationOpenTab').hidden = window.parent === window || !['myLocationBlocked','myLocationUnsupported'].includes(key);
+      myLocationMarker?.setTitle?.(t('myLocation'));
+    }
+    function findMyLocation() {
+      if (!personalMap || !map || myLocationButton.disabled) return;
+      myLocationMarker?.setMap(null);
+      myLocationAccuracy?.setMap(null);
+      myLocationMarker = myLocationAccuracy = null;
+      if (!window.isSecureContext || !navigator.geolocation) {
+        renderMyLocationMessage('myLocationUnsupported');
+        return;
+      }
+      myLocationButton.disabled = true;
+      myLocationButton.setAttribute('aria-busy','true');
+      renderMyLocationMessage('myLocationLoading');
+      const finish = message => {
+        myLocationButton.disabled = false;
+        myLocationButton.removeAttribute('aria-busy');
+        renderMyLocationMessage(message);
+      };
+      navigator.geolocation.getCurrentPosition(({coords})=>{
+        const position = {lat:coords.latitude,lng:coords.longitude};
+        if (!Number.isFinite(position.lat) || !Number.isFinite(position.lng)) {
+          finish('myLocationUnavailable');
+          return;
+        }
+        myLocationMarker = new google.maps.Marker({map,position,title:t('myLocation'),clickable:false,zIndex:300000,icon:{path:google.maps.SymbolPath.CIRCLE,scale:7,fillColor:'#1a73e8',fillOpacity:1,strokeColor:'#ffffff',strokeWeight:2.5}});
+        const accuracy = coords.accuracy;
+        if (Number.isFinite(accuracy) && accuracy > 0) {
+          myLocationAccuracy = new google.maps.Circle({map,center:position,radius:accuracy,clickable:false,strokeColor:'#1a73e8',strokeOpacity:.35,strokeWeight:1,fillColor:'#1a73e8',fillOpacity:.12});
+        }
+        const bounds = accuracy >= 350 ? myLocationAccuracy?.getBounds() : null;
+        if (bounds) map.fitBounds(bounds,36);
+        else {
+          map.panTo(position);
+          map.setZoom(Math.max(16,map.getZoom() || 0));
+        }
+        finish('myLocationShown');
+      },error=>finish(error.code===1 ? 'myLocationBlocked' : error.code===3 ? 'myLocationTimeout' : 'myLocationUnavailable'),{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+    }
+    myLocationButton.addEventListener('click',findMyLocation);
     function enableCoordinateInspection() {
       let coordinateWindow;
       const inspect = event => {
@@ -1868,6 +1931,7 @@ const nameI = find(['name','название','локация','место','lin
     const originalInitMap = initMap;
     initMap = async function() {
       originalInitMap();
+      if (personalMap) myLocationButton.disabled = false;
       enableCoordinateInspection();
       undoBaseline = captureUndoState();
       renderSavedMapViews();
@@ -1880,6 +1944,7 @@ const nameI = find(['name','название','локация','место','lin
     applyLanguage = function() {
       originalApplyLanguage();
       if (personalMap) document.title = t('personalMapTitle');
+      if (personalMap) renderMyLocationMessage();
       const summary = document.querySelector('#routeResult.has-time .route-time-details');
       if (summary) renderRouteSummary(Number(summary.dataset.seconds), Number(summary.dataset.distance), Number(summary.dataset.departedAt));
       renderSavedMapViews();
