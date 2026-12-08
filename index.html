@@ -715,6 +715,14 @@ const nameI = find(['name','название','локация','место','lin
       { id:'coffee', ru:'Кофе', en:'Coffee', path:'M-13-24H7V-21H11Q17-21 17-15Q17-9 11-9H6Q4-4-2-4H-5Q-13-4-13-14Z M7-17V-13H11Q13-13 13-15Q13-17 11-17Z M-14-2H10V1H-14Z', bounds:[-14,-24,17,1] }
     ];
     const personalMarkerById = new Map(personalMarkerPresets.map(preset=>[preset.id,preset]));
+    function addedPointIndex(point) {
+      return addedLocations.findIndex(location=>Math.abs(location.lat-point.lat)<.000001 && Math.abs(location.lng-point.lng)<.000001);
+    }
+    function newPointMarkerDefaults(point) {
+      if (!personalMap) return {};
+      const existing = addedLocations[addedPointIndex(point)];
+      return existing ? {markerStyle:existing.markerStyle,markerColor:existing.markerColor || null} : {markerStyle:'red-dot'};
+    }
     function pointMarkerPreset(point) {
       return (personalMap && personalMarkerById.get(point.markerStyle)) || defaultPointMarker;
     }
@@ -1240,14 +1248,15 @@ const nameI = find(['name','название','локация','место','lin
       infoWindow.setContent(`<div class="external-search-card" style="line-height:1.5">${locationNameHeading('external',location)}${location.address ? `<br>${escapeHtml(location.address)}` : ''}<br><a href="${escapeHtml(link)}" target="_blank" rel="noopener">${t('openMaps')}</a><div class="map-card-actions"><button type="button" onclick="addExternalSearchResultToRoute()">${t('addToRoute')}</button>${mapAddButton('addExternalSearchResultToMap()')}${markerColorControl('external',0,location)}${locationNameButton('external',0)}${personalMarkerControl('external',0,location)}</div></div>`);
       infoWindow.open(map,externalSearchMarker);
     }
-    function showExternalSearchResult({ name, position, address = '', mapsUri = '', zoomToLocation = true, markerColor = null, markerStyle = null }) {
+    function showExternalSearchResult({ name, position, address = '', mapsUri = '', zoomToLocation = true, markerColor = null, markerStyle }) {
       const lat = typeof position.lat === 'function' ? position.lat() : position.lat;
       const lng = typeof position.lng === 'function' ? position.lng() : position.lng;
       const point = {lat:Number(lat),lng:Number(lng)};
       if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) throw new Error('Google не вернул координаты места.');
       clearExternalSearchMarker();
       externalSearchResult = {...point,name,address,mapsUri,markerColor,routeLabel:name === 'Coordinates' ? `${point.lat}, ${point.lng}` : name};
-      if (personalMap && personalMarkerById.has(markerStyle)) externalSearchResult.markerStyle = markerStyle;
+      if (markerStyle === undefined) Object.assign(externalSearchResult,newPointMarkerDefaults(point));
+      else if (personalMap && personalMarkerById.has(markerStyle)) externalSearchResult.markerStyle = markerStyle;
       externalSearchMarker = new google.maps.Marker({map,position:point,title:[locationDisplayName('external',externalSearchResult),address].filter(Boolean).join('\n'),icon:pointMarkerIcon(externalSearchResult)});
       externalSearchMarker.addListener('click',showExternalSearchResultInfo);
       map.panTo(point);
@@ -1261,7 +1270,7 @@ const nameI = find(['name','название','локация','место','lin
     function hideAddedLocation(index) { const location = addedLocations[index]; const marker = addedMarkers[index]; if (!location || !marker) return; location.hidden = true; marker.setMap(null); infoWindow.close(); document.querySelector('#status').textContent = `${location.name} скрыта с карты.`; locationLabels?.draw(); }
     function addExternalSearchResultToMap() {
       if (!externalSearchResult) return false;
-      const existingIndex = addedLocations.findIndex(location=>Math.abs(location.lat-externalSearchResult.lat)<.000001 && Math.abs(location.lng-externalSearchResult.lng)<.000001);
+      const existingIndex = addedPointIndex(externalSearchResult);
       if (existingIndex >= 0) {
         const location = addedLocations[existingIndex];
         const marker = addedMarkers[existingIndex];
@@ -1774,7 +1783,7 @@ const nameI = find(['name','название','локация','место','lin
         clearExternalSearchMarker();
         document.querySelectorAll('.route-point-row').forEach(row => row.remove());
         const preview = savedMapPoint(state.preview);
-        if (preview) showExternalSearchResult({...preview,position:preview,zoomToLocation:false});
+        if (preview) showExternalSearchResult({...preview,position:preview,zoomToLocation:false,markerStyle:preview.markerStyle ?? null});
         state.points.forEach((point, index) => {
           const row = document.createElement('div');
           row.className = 'route-point-row';
@@ -1830,7 +1839,7 @@ const nameI = find(['name','название','локация','место','lin
       if (action==='route') addRoutePoint(point);
       else if (action==='map') {
         clearExternalSearchMarker();
-        externalSearchResult=point;
+        externalSearchResult={...point,...newPointMarkerDefaults(point)};
         addExternalSearchResultToMap();
       } else return;
       saveUndoState();
