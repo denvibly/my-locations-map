@@ -141,7 +141,7 @@
     .route { margin-top:18px; padding-top:16px; border-top:1px solid var(--line); }
     .route-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; }
     .route-heading-actions { display:flex; gap:7px; }
-    #reverseRoute svg, #optimizeRoute svg, #copyRoute svg { width:20px; height:20px; vertical-align:middle; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .route-heading-actions svg { width:20px; height:20px; vertical-align:middle; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
     .route h3 { margin:0; font-size:14px; }
     .clear-built-route { width:30px !important; height:30px; padding:0 !important; border:1px solid #cbd9d7 !important; border-radius:8px !important; background:#f4f8f7 !important; color:#60747a !important; font-size:17px !important; line-height:1 !important; }
     .clear-built-route:hover { background:#fde8e7 !important; border-color:#efb2ad !important; color:#b42318 !important; }
@@ -729,7 +729,7 @@ const nameI = find(['name','название','локация','место','lin
       deleteRouteButton.type = 'button';
       deleteRouteButton.className = 'clear-built-route';
       deleteRouteButton.title = deleteRouteButton.ariaLabel = 'Удалить весь маршрут';
-      deleteRouteButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>';
+      deleteRouteButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h17M9 6.5v-2A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5v2M5.5 6.5l.8 12.6a2 2 0 0 0 2 1.9h7.4a2 2 0 0 0 2-1.9l.8-12.6M10 10.5v6.5m4-6.5v6.5"/></svg>';
       document.querySelector('#clearBuiltRoute').after(deleteRouteButton);
       deleteRouteButton.addEventListener('click', () => {
         if (!window.confirm('Точно удалить?')) return;
